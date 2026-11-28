@@ -156,7 +156,8 @@ Reviewed on 2026-11-20. No RTL is used.
 3. **A data-supply unit decoupled from compute (as I recall from MAPLE, Princeton's decoupled access engine on
    OpenPiton, not checked yet).** A small unit that fetches `dot4` operands ahead of time would remove the two loads
    in front of each `dot4` (see "Limits of the instruction-extension approach"). An untested idea, to compare with the
-   accumulating `dot4` and post-increment loads.
+   accumulating `dot4` and post-increment loads. Checked on 2026-11-28 against a similar published design (PFM's
+   Load Agent, item 1 of the NC State section).
 
 Not taken: the P-Mesh coherence system and its on-chip networks, the manycore, the OpenSPARC and Ariane cores, Linux,
 heterogeneous-ISA support, and OpenPiton's test infrastructure (this project already has the golden model, random
@@ -638,6 +639,117 @@ they are taken from titles, abstracts and the lab pages only.
 
 Not taken: neuro-symbolic and vector-symbolic hardware, approximate computing (the dental model is accuracy-strict),
 HLS IP protection and redaction, and the ultrasound reconstruction itself.
+
+## Ideas taken from NC State work (Rotenberg, Franzon, Schabel)
+
+Reviewed on 2026-11-28 for the NC State SOP. Read in full: Kumar, ..., Rotenberg, "Post-Fabrication
+Microarchitecture" (MICRO-54, 2021); Srinivasan, ..., Schabel, ..., Rotenberg, Davis, Franzon, "H3 (Heterogeneity in
+3D): A Logic-on-logic 3D-stacked Heterogeneous Multi-core Processor" (ICCD 2017); Ku, Forbes, Basu Roy Chowdhury,
+Rotenberg, "A Case for Standard-Cell Based RAMs in Highly-Ported Superscalar Processor Structures" (ISQED 2018);
+Kurshan, Franzon, "Towards 3D AI Hardware: Fine-Grain Hardware Characterization of 3D Stacks for Heterogeneous System
+Integration & AI Systems" (arXiv, IEEE 3DIC 2024); and Schabel's PhD thesis (advisor Franzon), "Design of an
+Application-specific Instruction Set Processor for the Sparse Neural Network Design Space" (NC State, 2018; all
+eight chapters). Rotenberg's HPCA 2025 helper-thread paper was read and is not used (it targets hard-to-predict
+loops in a superscalar core). Note on the thesis: its "sparse neural networks" are Sparsey and HTM (sparse
+distributed codes), not weight-pruned DNNs, so its sparsity results do not carry over to 2:4; its method does.
+
+From Rotenberg and the H3 / standard-cell RAM papers:
+
+1. **A data-supply agent next to the core (from PFM's Load Agent).** PFM keeps the core running the original
+   program and lets a component in a reconfigurable fabric issue loads and prefetches through a Load Agent on the
+   core's load / store lane, with queues in both directions and a 64-entry missed-load buffer. This is the checked
+   version of item 3 of the OpenPiton section (which relied on my memory of MAPLE): a unit that fetches the next
+   `dot4` operands ahead of time, through queues, without changing the instruction stream. Still an untested idea for
+   after the pipelined core; it is compared with the accumulating `dot4` and post-increment loads.
+2. **Size a slower attached unit by width times clock ratio (from PFM's `clkC_wW` sweep).** The fabric runs slower
+   than the core; at one quarter of the core clock, width 1 makes the core slower than without the component, while
+   widths 2, 3 and 4 give 99%, 155% and 163% more IPC. Here, the coprocessor on the ZedBoard PL will run slower than
+   the ARM host and its DDR3, so its buffer and processing-element widths are chosen from the needed bandwidth
+   (bytes per cycle of the core or the DDR3, times the clock ratio), and the analytical model gets the clock ratio as
+   a parameter instead of assuming one clock.
+3. **A watchdog and a disable switch on the attached unit (from PFM's Fetch Agent).** A bug in the custom component
+   can stall the core forever while it waits for a result; PFM adds a watchdog timer and a "chicken switch" that
+   turns the component off (or, alternatively, does not wait and drops late results). Here, the `dot4` valid / ready
+   interface and later the coprocessor get a cycle counter that raises an error flag when a request is not answered
+   within a set number of cycles, and a control bit that disables the unit so the software path (plain RV32I
+   multiply-accumulate) runs instead. The board test can then tell a hung unit from a hung core.
+4. **Power from real switching activity (from PFM's FPGA results).** PFM's power numbers use switching activity
+   from post-place-and-route simulation driven by packets from its simulator, not default toggle rates. Here, every
+   PrimePower energy number (energy per MAC, energy per block) uses a VCD / SAIF from simulating the real U-Net block
+   with real weights, and the Vivado power estimate on the board uses the same simulation's SAIF; numbers with
+   default activity are labeled as such.
+5. **A frequency-independent power metric (from H3's Cdyn = current / (voltage x frequency)).** H3 compares its
+   one-wide and two-wide cores by Cdyn, which does not depend on the clock used for the test (the chip was measured at
+   10 MHz). Here, designs at different Fmax (single-cycle vs 5-stage core, single-cycle vs two-cycle `dot4`) are
+   compared by energy per block and by power divided by clock (energy per cycle), so a lower Fmax does not look like
+   a power saving.
+6. **Separate setup cost from transfer cost (from H3's migration measurements).** Moving a thread between the
+   stacked cores takes about 100 cycles on average and about 160 for all 34 registers, and most of it is pipeline
+   refill and the suspend / resume routines, not the register transfer. Here, the coupling comparison reports the
+   offload cost of points 1 and 2 split into control (register writes, start, waiting for done) and data movement
+   (bytes in and out), so it shows which part makes the coprocessor worth it or not for one block.
+7. **A mux in the core's memory path is not free (from H3's cache-core decoupling).** Two muxes on the D-cache hit
+   path lengthened the address and data sub-paths by 17% and 7%. Here, when the coprocessor's scratchpad gets a port
+   that the core can also read and write, the core's load path is timed before and after (Vivado and the ASIC flow),
+   and the Fmax cost goes into the coupling table next to the cycle savings.
+8. **Register files as standard cells with per-row clock gating (from the ISQED 2018 paper).** A 16-read / 8-write,
+   128-entry register file built from flip-flops and muxes was 13% larger, used 4% more power and was 35% faster than
+   the full-custom compiler's; clock-gating each row saved area and power but cost cycle time until a custom mux cell
+   was added. Here, the ASIC flow already builds the register file from flip-flops; it is run with and without clock
+   gating (one synthesis option) and the register-file share of area and power is reported, which also prices the
+   third read port that `sdot8` would need (UT Austin section, item 2).
+
+From Franzon's group (the 3DIC 2024 paper and Schabel's thesis):
+
+9. **Re-profile after each acceleration step (from the thesis, chapters 5 and 6).** Every acceleration step in the
+   thesis comes with a new profile that shows the next bottleneck: Sparsey's weight summation was about 84% of the
+   time, a processor-in-memory unit per lane made that step 66x faster, and the table then shows what dominates
+   next; for HTM, phases 12 to 17 were 96.6% of the time. Here, the U-Net block results become one table with a row
+   per step (RV32I, + `dot4`, + register blocking, + accumulating `dot4` / post-increment loads, + coprocessor), each
+   with its instruction or cycle breakdown (multiply-accumulate, address arithmetic, loads, stores, control), so the
+   reader sees why each next step was taken.
+10. **Energy from access counts times energy per access, and ideal memory labeled (from the thesis, chapter 5).** The
+    thesis estimates energy from counts of memory accesses times an energy per access, and its largest speedups
+    (21.8x over a K20c GPU) assume an ideal single-cycle SRAM of unlimited size; counting memory, instruction fetch
+    alone is about 400 mW at 65 nm, roughly half of the power. Here, a first energy estimate per block is
+    instruction fetches, data-memory accesses and `dot4` operations times their energy from the ASIC flow, which
+    shows how much of the energy is instruction fetch, the overhead a coprocessor removes. Results of the analytical
+    accelerator model that assume an ideal on-chip buffer are labeled so; the bandwidth-limited results (ASU section,
+    item 3) are the ones quoted.
+11. **Configure once, start many times (from the thesis, chapter 7, and its accelerator interface).** The SIMD
+    processor hands an accelerator start addresses and loop counts and waits for it to give control back. The
+    reconfigurable version (M-PIM) first reconfigured on every call, 100 to 150 cycles each; splitting configuration
+    from execution removed 600 cycles over six calls. Here, the coprocessor's registers are split the same way:
+    layer registers (shapes, weight and bias addresses, requantization constants) written once per layer, and tile
+    registers (input / output addresses, start, done) written per tile; the control cost in item 6 is reported for
+    both.
+12. **Flexibility has a measured price (from the thesis, chapter 7).** The same Sparsey functions on the
+    reconfigurable array (M-PIM, 3x3 processing elements) instead of fixed units were 2x to 5x slower and used about
+    20 to 190 times more energy per operation in 32 nm (for example 75.9 pJ against 0.5 pJ for weight summation);
+    the switches were about half of the area. Registering the switches raised the clock about 5x (7 ns to 2 ns) for
+    1.3x area and 3.3x power, but added cycles per transfer. Here, this supports two existing decisions: the
+    coprocessor is fixed-function for the U-Net's convolution, with layer shapes as register values and no
+    reconfigurable datapath (the PRGA and CGRA section did not take a CGRA), and the single-cycle vs two-cycle `dot4`
+    question is answered in time and energy per block, not Fmax.
+13. **Narrow cores spend their power in the register file (from the thesis, chapter 4).** In the thesis's 16-bit
+    SIMD core, the register file was 74% of the power with one lane and 39% with four or more, and execution grew from
+    11% to 52%; going from 7 to 18 pipeline stages raised the clock 1.54x and total power 2.63x. Here, the
+    PrimePower breakdown of the core (register file, decode, ALU, `dot4` unit, memory) is reported with and without
+    `dot4`, since `dot4` does four multiply-accumulates per two register reads; and the decision to build one 5-stage
+    pipeline instead of a depth sweep (Next steps) is kept, with power reported next to Fmax.
+14. **Disable unused lanes before the load (from the thesis, chapter 3, compared with Larrabee).** The thesis masks
+    lanes that hold no valid element (vectors not a multiple of the width) before the memory access, not after, to
+    save the access energy. Here, edge tiles and the zero padding of a convolution do not load or multiply padding
+    values (the loop bounds skip them); the golden model counts the skipped accesses, so the energy estimate in
+    item 10 does not count work that is not done.
+15. **(Optional, not scheduled) On-chip sensors during the board run (from Kurshan and Franzon, 3DIC 2024).** Their
+    3D emulator chiplet places thermal and performance sensors to characterize a stack under AI workloads. Here, the
+    FPGA's XADC (temperature and supply voltages) can be logged during the long ZedBoard runs as a sanity check; it
+    does not replace a power measurement.
+
+Not taken: 3D stacking and thread migration, the superscalar core and its custom branch predictors and prefetchers,
+the full-custom memory comparison, Sparsey and HTM themselves, the M-PIM reconfigurable array, the SIMD ring network,
+and machine learning for EDA.
 
 ## Ideas taken from Merrimac and Imagine
 
@@ -1144,6 +1256,11 @@ assertions). Not used: the network-on-chip, cache, DRAM controller, links and pr
 
 ## Next steps
 
+- In the `dot4` valid / ready interface and later the coprocessor: a watchdog cycle counter with an error flag and a
+  disable bit that falls back to the RV32I loop (item 3 of the NC State section).
+- With the first PrimePower runs: activity from simulating the real U-Net block (VCD / SAIF), with and without
+  clock gating, and a breakdown by unit (register file, decode, ALU, `dot4`, memory) with and without `dot4`;
+  a first energy estimate per block from access counts (items 4, 8, 10 and 13 of the NC State section).
 - Before the one-layer board run (12/9 to 12/16): a script that picks the tile sizes for the 32 KiB data memory
   with MAFAT's memory predictor (item 4 of the UT Austin section), so the board run does not search by trial.
 - During the one-layer board run (12/9 to 12/16): after `decoders.3.block.3`, measure the held-out layer
