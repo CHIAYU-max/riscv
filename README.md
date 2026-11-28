@@ -236,6 +236,7 @@ Whether to accumulate into `rd`, saturate, or use DSP48 slices is still open.
 | `make block-iss` | the U-Net block benchmark on the golden model, instructions per phase (below) |
 | `make regs-test` | generate the register block, C header and map from `sw/regs/regs.json` (draft) and self-check it |
 | `make block-refs` | the same five builds, register-file and data-memory references (`sw/iss.py --refs`) |
+| `make block-mix` | the same five builds, executed instructions per class: mac, alu, load, store, control, nnop (`sw/iss.py --mix`) |
 | `make block-test` | the U-Net block benchmark on `rv32i_core` |
 | `make bench` | cycles on the core and instructions on the golden model for each version |
 
