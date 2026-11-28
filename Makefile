@@ -256,6 +256,14 @@ block-refs: $(BLOCK_HEX)
 	    echo "$$out" | grep -E '^(refs|FAIL|TIMEOUT|ILLEGAL|BADADDR)'; \
 	done; exit $$fail
 
+# Executed instructions per class (sw/iss.py --mix: mac, alu, load, store, control, nnop) per build and phase
+# (docs/design-notes.md, "Ideas taken from NC State work", item 9: one row per acceleration step)
+block-mix: $(BLOCK_HEX)
+	@fail=0; for hex in $^; do \
+	    out=$$(python3 sw/iss.py --dot4 --mul --mix --profile $${hex%.hex}.dump --max-steps $(BLOCK_STEPS) $$hex) || fail=1; \
+	    echo "$$out" | grep -E '^(mix|FAIL|TIMEOUT|ILLEGAL|BADADDR)'; \
+	done; exit $$fail
+
 # On rv32i_core: block_ref needs only RV32I, block_dot4 also dot4, block_nn and block_rb all three custom instructions
 block-test: build/sim_core build/c/block_ref.hex build/c/block_dot4.hex build/c/block_nn.hex build/c/block_rb.hex
 	@for p in block_ref block_dot4 block_nn block_rb; do \
@@ -328,5 +336,5 @@ sim:
 clean:
 	rm -rf build
 
-.PHONY: FORCE regs regs-test lint progress random-iss random-test spike-check fuzz fuzz-eval test test-one tests c-test c-one trace iss-test dot4-iss dot4-test nnops-test block-iss block-refs block-test bench bit fmax prog selftest xsim sim clean
+.PHONY: FORCE regs regs-test lint progress random-iss random-test spike-check fuzz fuzz-eval test test-one tests c-test c-one trace iss-test dot4-iss dot4-test nnops-test block-iss block-refs block-mix block-test bench bit fmax prog selftest xsim sim clean
 .PRECIOUS: build/tests/%.elf build/c/%.elf

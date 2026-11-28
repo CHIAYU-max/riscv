@@ -23,8 +23,15 @@ Stores to TOHOST and I/O are not counted. The sidx index register is internal an
 With --profile as well, the references are also split per function (libgcc helpers count toward their
 caller, as for the instruction counts), so the phases of the block benchmark get their own rows.
 
+With --mix it counts the executed instructions per class (docs/design-notes.md, "Ideas taken from NC State
+work", item 9): mac (dot4, sdot4, sdot8 and MUL / MULH*: the instructions that multiply), nnop (max4,
+requant, sidx), load, store, control (branches, JAL, JALR) and alu (all other integer instructions: OP,
+OP-IMM, LUI, AUIPC; in these kernels mostly address and loop-counter arithmetic, plus the scalar
+multiply-accumulate of the RV32I-only build, which calls __mulsi3). With --profile it is split per function
+like --refs.
+
 usage: sw/iss.py build/tests/add.hex [--trace build/trace/add.ref] [--max-steps n]
-                 [--profile build/c/fib.dump] [--refs]
+                 [--profile build/c/fib.dump] [--refs] [--mix]
 """
 import argparse
 import bisect
@@ -103,6 +110,7 @@ class RV32I:
         self.trace = []
         self.text = ""   # characters stored to PUTC
         self.refs = None      # with --refs: dict of reference counters
+        self.mix = None       # with --mix: dict of instruction-class counters
 
     # Memory: RAM at 0, reads elsewhere return 0 (as in tb_core.v)
     def load_word(self, addr):
@@ -141,6 +149,8 @@ class RV32I:
         next_pc, value = pc + 4, None
         if self.refs is not None:
             self.count_refs(insn, op, f3, rd)
+        if self.mix is not None:
+            self.mix[self.insn_class(op, f3, f7)] += 1
 
         if op == 0x37:                                  # LUI
             value = imm_u
@@ -263,6 +273,30 @@ class RV32I:
                 0x67: (1, 0, 0), 0x37: (0, 0, 0), 0x17: (0, 0, 0), 0x6F: (0, 0, 0), 0x0F: (0, 0, 0),
                 DOT4_OPCODE: (1, 1, 0), SDOT8_OPCODE: (1, 1, 1)}
 
+    MIX_CLASSES = ("mac", "alu", "load", "store", "control", "nnop", "other")
+
+    @staticmethod
+    def insn_class(op, f3, f7):
+        if op == SDOT8_OPCODE or (op == DOT4_OPCODE and f3 in (0, SDOT4_FUNCT3)) or (op == 0x33 and f7 == 1 and f3 <= 3):
+            return "mac"
+        if op == DOT4_OPCODE:
+            return "nnop"
+        if op == 0x03:
+            return "load"
+        if op == 0x23:
+            return "store"
+        if op in (0x63, 0x6F, 0x67):
+            return "control"
+        if op in (0x13, 0x33, 0x37, 0x17):
+            return "alu"
+        return "other"
+
+    @classmethod
+    def mix_report(cls, name, m):
+        total = sum(m.values())
+        parts = ", ".join(f"{k} {m[k]:,} ({100 * m[k] / total:.1f}%)" for k in cls.MIX_CLASSES if m[k])
+        print(f"mix     {name}: {total:,} instructions: {parts}")
+
     def count_refs(self, insn, op, f3, rd):
         r = self.refs
         r["fetch"] += 1
@@ -336,6 +370,7 @@ def main():
     parser.add_argument("--mul", action="store_true", help="also decode MUL, MULH, MULHSU, MULHU (benchmark baselines only)")
     parser.add_argument("--profile", metavar="DUMP", help="print instructions per function, labels from this objdump file")
     parser.add_argument("--refs", action="store_true", help="count register-file and data-memory references")
+    parser.add_argument("--mix", action="store_true", help="count executed instructions per class (mac, alu, load, ...)")
     args = parser.parse_args()
     name = args.name or args.hex.rsplit("/", 1)[-1].removesuffix(".hex")
 
@@ -343,6 +378,10 @@ def main():
     profile = Profile(args.profile) if args.profile else None
     new_refs = lambda: dict.fromkeys(("fetch", "reg_read", "reg_write", "load", "load_bytes", "store", "store_bytes"), 0)
     refs_by_func = {}
+    new_mix = lambda: dict.fromkeys(RV32I.MIX_CLASSES, 0)
+    mix_by_func = {}
+    if args.mix:
+        cpu.mix = new_mix()
     if args.refs:
         cpu.refs = new_refs()
     steps = 0
@@ -352,6 +391,8 @@ def main():
                 profile.count(cpu.pc)
                 if args.refs:
                     cpu.refs = refs_by_func.setdefault(profile.current, new_refs())
+                if args.mix:
+                    cpu.mix = mix_by_func.setdefault(profile.current, new_mix())
             cpu.step()
             steps += 1
         result, detail = "TIMEOUT", 0
@@ -381,6 +422,16 @@ def main():
             cpu.refs_report(f"{name}:{func}", r)
     elif args.refs:
         cpu.refs_report(name)
+    if args.mix and mix_by_func:
+        total = new_mix()
+        for m in mix_by_func.values():
+            for k in total:
+                total[k] += m[k]
+        RV32I.mix_report(name, total)
+        for func, m in sorted(mix_by_func.items(), key=lambda item: -sum(item[1].values())):
+            RV32I.mix_report(f"{name}:{func}", m)
+    elif args.mix:
+        RV32I.mix_report(name, cpu.mix)
     sys.exit(0 if result == "PASS" else 1)
 
 

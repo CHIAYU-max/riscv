@@ -707,7 +707,26 @@ From Franzon's group (the 3DIC 2024 paper and Schabel's thesis):
    next; for HTM, phases 12 to 17 were 96.6% of the time. Here, the U-Net block results become one table with a row
    per step (RV32I, + `dot4`, + register blocking, + accumulating `dot4` / post-increment loads, + coprocessor), each
    with its instruction or cycle breakdown (multiply-accumulate, address arithmetic, loads, stores, control), so the
-   reader sees why each next step was taken.
+   reader sees why each next step was taken. First version done on 2026-11-28 with `make block-mix` (`sw/iss.py
+   --mix`, golden model; the default block: 3x3 convolution on a 4 x 4 output tile, CIN 32, COUT 8, random weights,
+   then requantization and 2x2 max pooling). Convolution phase only, instructions per class:
+
+   | Step | Convolution instructions | mac | alu | load | store | control | Whole block |
+   | --- | --- | --- | --- | --- | --- | --- | --- |
+   | `block_ref` (RV32I, products through `__mulsi3`) | 4,478,152 | 0 | 64.5% | 1.7% | 0.0% | 33.8% | 4,522,233 |
+   | `block_mul` (RV32IM, baseline only) | 269,797 | 13.7% | 44.6% | 27.4% | 0.1% | 14.3% | 276,559 |
+   | `block_dot4` (+ `dot4`) | 76,261 | 12.1% | 49.1% | 24.4% | 0.2% | 14.3% | 120,342 |
+   | `block_nn` (+ `requant`, `max4`) | 76,261 | 12.1% | 49.1% | 24.4% | 0.2% | 14.3% | 78,504 |
+   | `block_rb` (+ 2 x 4 register blocking, software only) | 31,080 | 29.7% | 41.8% | 23.2% | 1.0% | 4.4% | 33,325 |
+
+   mac = instructions that multiply (`dot4`, MUL); alu = all other integer instructions, here mostly address and loop
+   arithmetic (in `block_ref` also the shift-and-add of `__mulsi3`, counted toward `conv`). What the rows show: with
+   `dot4` only about 1 in 8 convolution instructions multiplies and three quarters are alu and loads; after `dot4`,
+   the next cost is the requantization phase (42,678 of 120,342 instructions in `block_dot4`), which `requant`
+   removes; after that, register blocking cuts the convolution's loads 2.6x and its control 7.9x without hardware,
+   and still 70% of its instructions do not multiply, which is the case for the coprocessor. The rows for the
+   accumulating `dot4` / post-increment loads and the coprocessor are added when they exist; on the core the same
+   table gets cycles.
 10. **Energy from access counts times energy per access, and ideal memory labeled (from the thesis, chapter 5).** The
     thesis estimates energy from counts of memory accesses times an energy per access, and its largest speedups
     (21.8x over a K20c GPU) assume an ideal single-cycle SRAM of unlimited size; counting memory, instruction fetch
