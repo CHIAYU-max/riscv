@@ -770,6 +770,103 @@ Not taken: 3D stacking and thread migration, the superscalar core and its custom
 the full-custom memory comparison, Sparsey and HTM themselves, the M-PIM reconfigurable array, the SIMD ring network,
 and machine learning for EDA.
 
+## Ideas taken from UC Irvine work (Huang, Doemer, Dutt, Kwon)
+
+Reviewed on 2026-11-28 / 29 for the UC Irvine SOP. Read in full: Xu, ..., Huang, "LowRank-SSM: Hardware-Software
+Co-Design for Rank-Reduced Mamba Acceleration on FPGA" (arXiv 2608.02954); Oh, ..., Dutt, Imani, "T-SAR: A
+Full-Stack Co-design for CPU-Only Ternary LLM Inference via In-Place SIMD ALU Reorganization" (arXiv 2511.13676,
+DATE 2026); and Doemer's group, "Truly Scalable Grids of RISC-V Processors with Local Memories" (MBMV 2026, the Grid
+of Processing Cells, GPC). Abstracts only: from Sitao Huang's group TeLLMe v2 (2510.15926), FIGFLEX (2610.30480),
+Chimera (2611.21677), EdgeDAE (2610.00311), HETEROVLM (2611.23878); from Hyoukjun Kwon NonGEMM Bench (2404.11788,
+ISPASS 2024), FlexiBit (2411.18065), PipeOrgan (2405.01736). Kwon's current affiliation is unclear (a 2026-11 paper
+lists Meta); his papers are used for ideas only.
+
+1. **Conversion ratio: how much of the removed work becomes saved time (after LowRank-SSM).** LowRank-SSM splits its
+   throughput gain into additive parts (the 20% smaller weights lower DDR traffic by an estimated 1.10x, the rest is
+   the NoC bandwidth and the fused datapath) and argues the bandwidth saving only appears with a datapath designed
+   for the factored form. Here the same question is asked of 2:4 with one number per level: conversion = (1 -
+   t_sparse / t_dense) / 0.5, where 0.5 is the fraction of multiply-accumulates 2:4 removes; 100% means every
+   skipped MAC became saved time. Done on 2026-11-29 from existing results (no new runs):
+
+   | Level | Measure | Dense | 2:4 | Speedup | Conversion |
+   | --- | --- | --- | --- | --- | --- |
+   | Laptop CPU, OpenVINO INT8 (whole U-Net, dental `sparse_cpu_bench.py`) | median ms | 55.5 | 56.4 | 0.98x | -3% |
+   | Laptop CPU, OpenVINO FP32 | median ms | 173.3 | 174.9 | 0.99x | -2% |
+   | hls4ml, rf 1 / 8 / 32, 8 output channels (`docs/hls4ml-baseline.md`, `hls4ml` branch) | cycles per tile | 2,313 / 2,573 / 2,965 | 2,312 / 2,573 / 2,965 | 1.00x | 0% (rf 1 saves 31% LUT instead) |
+   | Golden model, `sdot4` (conv phase, 2:4 weights of `head.0.block.3`, UT Austin item 2) | instructions | 76,261 | 76,261 | 1.00x | 0% |
+   | Golden model, `sidx` + `sdot8` (conv phase) | instructions | 76,261 | 55,426 | 1.38x | 55% |
+   | Golden model, `sidx` + `sdot8` (whole block) | instructions | 78,504 | 57,671 | 1.36x | 53% |
+   | Analytical model, 64 x 64, 12.8 GB/s, input buffer 1x dense read width (`accel_onchip_bw.py`) | ms per ROI | 45.3 | 42.1 | 1.08x | 14% |
+   | Same, input buffer 2x read width | ms per ROI | 45.3 | 26.9 | 1.68x | 81% |
+   | Same at 4 GB/s, 1x / 2x read width | ms per ROI | | 64.3 / 60.1 | 1.05x / 1.13x | 10% / 23% |
+
+   What it shows in one line: only a datapath that both skips the zeros and is fed twice the activations converts
+   most of the removed work (81%); a CPU, the hls4ml designs (at rf 1, 2:4 saves area, not cycles) and `sdot4`
+   convert none, and `sdot8` in the core converts about half because the loop overhead stays. The coprocessor row
+   is added when it exists. Not a new tool: the numbers come from the dental `EXPERIMENTS.md` (2026-11-13 and
+   2026-11-27) and the golden-model tables above.
+2. **Non-GEMM share after the GEMM is accelerated (from NonGEMM Bench).** NonGEMM Bench finds that once matrix
+   products are accelerated, the other operators take 11-74% of the time, more after quantization (dequant /
+   requant), still 15-48% after fusion. Here this is the `make block-mix` table (NC State item 9, 2026-11-28): with
+   `dot4`, the requantization phase is 42,678 of 120,342 block instructions (35%) until `requant` removes it, and 70%
+   of the register-blocked convolution's instructions still do not multiply. The fixed term of the per-output model
+   (15.2 + 7.62 * CIN) is this non-MAC work; the measurement table on the core keeps a "non-MAC share" column.
+3. **Extension cost broken into mux and control rows (from T-SAR).** T-SAR adds its instructions without new
+   arithmetic, only a write-back mux, operand-bus wires / input mux and control / decode, synthesizes the same SIMD
+   unit with and without them, and reports each row: area 73,560 -> 74,590 um^2 (+1.4%), active power +3.2%. Here,
+   when the ASIC flow runs with and without `dot4` (3/13-3/20), the report uses the same table: base RV32I vs +
+   extension, split into the dot unit, the operand / write-back muxes and decode / control.
+4. **Register pairs for wide operands (from T-SAR).** T-SAR names two registers with one index (a pair such as
+   YMM8:9) for instructions that read or write more than one register. For `sdot8`, which needs a third source, this
+   is one more option next to a third read port: read an even / odd pair in two cycles through the existing ports.
+   To compare area and Fmax when `sdot8` gets RTL (not scheduled).
+5. **Two dataflows, chosen per layer by measurement (from T-SAR).** T-SAR has an input-reuse and an
+   accumulator-reuse kernel and picks per layer. Here: two register-blocking variants of `block_rb`, measured on the
+   CIN 32 layer (`decoders.3.block.3`) and the CIN 96 layer (`decoders.3.block.0`), keeping the faster per layer.
+6. **One table across levels, same instruction count everywhere (from GPC).** GPC runs the same software from C++
+   through an ISS and RTL to the FPGA and reports run time, instructions, cycles and CPI at each level; RTL
+   simulation runs a reduced workload. Here the README results table (12/1-12/3) uses that format: golden model,
+   ISS, RTL simulation (one tile), Nexys A7 (whole layer), with the rule that the instruction count is identical
+   across ISS, RTL and board.
+7. **Local vs shared memory configurations, and WFI vs polling (from GPC).** GPC separates the effect of bus
+   contention with three configurations (instructions and data local, both on the shared bus, mixed) and finds an
+   interrupt-driven wait (WFI) wins over polling only under heavy bus load. Here, on the ZedBoard (after 2/20): the
+   same block with weights in BRAM, in DDR3, and mixed; the core waits for the coprocessor by polling first, and an
+   interrupt is compared later.
+8. **Do the weights fit on chip? (from EdgeDAE).** EdgeDAE keeps all parameters in on-chip BRAM / URAM. Checked on
+   2026-11-29 with the deployed slim model's layer table (dental
+   `compare_results/roofline/workload/stage2_unet_r34_slimhalf_layers.csv`, 45 layers, INT8, 1 byte per weight):
+   the whole model is 21.5 MiB (encoder 20.3 MiB, decoder and head 1.24 MiB), against 630 KiB of BRAM on the Z-7020
+   (140 x 36 Kb) and 607.5 KiB on the Nexys A7-100T (135 x 36 Kb). Neither the model nor the decoder alone fits
+   (with 2:4 at about 10 bits per kept weight the decoder is still about 790 KiB). Per layer, 38 of 45 layers fit
+   alone; the 7 that do not are the six 512-channel convolutions of `layers.3` (1.1-2.25 MiB) and
+   `decoders.0.block.0` (864 KiB, which fits with 2:4). The board layers are small: `decoders.3.block.0` 27 KiB and
+   `decoders.3.block.3` 9 KiB. So the EdgeDAE approach does not apply to the whole U-Net: weights stream from DDR3
+   per layer, which is the reason for the ZedBoard, and the one-layer board run can keep its weights in BRAM.
+9. **Split by character between the ARM and the fabric (from HETEROVLM / EdgeDAE).** They put compute-heavy work on
+   one engine and memory-bound work on another. Here, on the ZedBoard: stage 1 and the post-processing stay on the
+   ARM, the U-Net block goes to the fabric.
+10. **Requantization streamed at the coprocessor output (from TeLLMe v2).** TeLLMe v2 fuses element-wise operations
+    into the linear operator's stream. Here the coprocessor applies requant and ReLU to each output as it leaves the
+    array, without writing 32-bit sums back (the hardware answer to item 2).
+11. **The analytical model also estimates resources (from Chimera).** Chimera's configuration analysis estimates
+    latency and the resources of each die together. Here the coprocessor model adds LUT / DSP / BRAM next to cycles,
+    calibrated by synthesis results (the HLS estimates are not reliable, UT Dallas section).
+12. **Per-layer dense / 2:4 bit (from LowRank-SSM).** LowRank-SSM switches each layer's rank at run time with a
+    64-bit mask, without a new bitstream. Here the coprocessor's per-layer register has a dense / 2:4 bit (`head.1`
+    stays dense).
+13. **Throughput that scales with precision (from FIGFLEX and FlexiBit).** Both keep the datapath busy at lower
+    precision (bit-parallel), and FlexiBit chooses bits per group by the error that cannot be compensated. Here the
+    shared INT8 / INT4 dot unit (6/5-6/12) targets 2x throughput at INT4; since W4A4 failed, an error-based choice of
+    which layers use 4-bit is the next thing to try.
+14. **(Optional) Layer fusion in the analytical model (from PipeOrgan).** Pipelining depth and granularity between
+    layers depend on layer shapes. Here the analytical model gets an option to fuse two consecutive decoder
+    convolutions so the intermediate tile does not go to DRAM, to estimate the DDR3 traffic saved.
+
+Not taken: SCAR (multi-model chiplet scheduling), D-com (LLM activation decomposition), PD-Swap (partial
+reconfiguration between prefill and decode, which a U-Net does not have), PRISM (LLM-chosen HLS pragmas), Bern2Edge,
+and Al Faruque's recent work (CPS security).
+
 ## Ideas taken from Merrimac and Imagine
 
 Reviewed on 2026-11-22 from the full SC'03 paper (Dally et al., "Merrimac: Supercomputing with Streams") and from
