@@ -23,7 +23,8 @@
 # make block-test the U-Net block benchmark on rv32i_core (cycles)
 # make bench     cycles (core) and instructions (golden model) for conv_ref vs conv_dot4
 # make bit P=demo [BOARD=nexys_a7] [MHZ=25] [MEM_KIB=32]   Vivado bitstream with program P in memory;
-#                BOARD = nexys_a7 (main board) or basys3 (build only) (fpga/boards.tcl, docs/nexys-a7.md)
+#                BOARD = nexys_a7 (main board), basys3 or zedboard (build only for now; PL only, needs the
+#                Zynq-7000 devices in Vivado) (fpga/boards.tcl, docs/nexys-a7.md)
 #                (output in build/fpga/<board>/; Vivado from PATH, else /Xilinx/2025.2.1, see VIVADO below)
 # make fmax P=demo [BOARD=nexys_a7] [FMAX_MHZ=50] [MEM_KIB=32] [CORE=...]   place and route, report Fmax and
 #                the core's LUT / FF / DSP (no bitstream; output in build/fmax/<board>/)
@@ -69,6 +70,9 @@ BOARD    ?= nexys_a7
 # RAM on the board: 32 KiB (Nexys A7, the main board), 8 KiB on the Basys3 (its distributed-RAM limit;
 # build-only, the C programs link for 32 KiB and do not run there)
 MEM_KIB  ?= $(if $(filter basys3,$(BOARD)),8,32)
+# USB-JTAG id that make prog attaches to WSL. The ZedBoard's is a guess (FTDI 0403:6014, not checked):
+# confirm with usbipd list when the board is plugged in and override with USB_ID=vendor:product.
+USB_ID   ?= $(if $(filter zedboard,$(BOARD)),0403:6014,0403:6010)
 # Vivado: the one in PATH (after sourcing settings64.sh), else the WSL install; bin/vivado sets up its own
 # environment, so sourcing is not needed for bit / fmax / prog
 VIVADO   ?= $(or $(shell command -v vivado 2>/dev/null),/Xilinx/2025.2.1/Vivado/bin/vivado)
@@ -107,7 +111,7 @@ fmax: $(BIT_HEX)
 # Program the board over JTAG with build/fpga/<board>/<top>.bit (from make bit). In WSL the board's USB is
 # attached with usbipd-win first if it is not visible (the one-time usbipd bind is manual; docs/nexys-a7.md).
 prog:
-	@if grep -qi microsoft /proc/version 2>/dev/null; then bash fpga/attach_usb.sh; fi
+	@if grep -qi microsoft /proc/version 2>/dev/null; then bash fpga/attach_usb.sh $(USB_ID); fi
 	$(VIVADO) -mode batch -nojournal -log build/program.log -source fpga/program.tcl \
 	    -tclargs $(BOARD) > build/program.out 2>&1 || true
 	@grep -E '^(PROGRAM_DONE|PROGRAM_ERROR|ERROR)' build/program.out; grep -q '^PROGRAM_DONE' build/program.out

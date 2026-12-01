@@ -158,9 +158,9 @@ whole memory, a throwaway core that sweeps both ports over every address (not in
 **Golden model with the 32 KiB link script (2026-11-21):** `make iss-test`, `make dot4-iss` and `make block-iss` pass;
 `make selftest` passes.
 
-## ZedBoard (planned, long-term loan expected late November / early December)
+## ZedBoard (on loan since 2026-12-01)
 
-XC7Z020-1CLG484C (from DS190; recheck when the board is here). Its programmable logic has **fewer** LUTs and DSPs than
+XC7Z020-1CLG484C (from DS190; recheck on the board). Its programmable logic has **fewer** LUTs and DSPs than
 the Nexys A7, so it is not chosen for logic size:
 
 | | Nexys A7-100T | ZedBoard PL (Zynq-7020) |
@@ -215,12 +215,19 @@ which is the coupling comparison, and that is where the ZedBoard helps.
 
 What the move costs: a block design with the `processing_system7` IP (PL clock and reset from the PS FCLK), a
 separate build script (not just a row in `fpga/boards.tcl`), and an ARM program built with Vitis. `soc.v` stays as it
-is. 8 switches, 8 LEDs, no 7-segment display (as far as I know; check the reference manual), so results are read by
-the ARM. Fmax on the Zynq PL is a separate column.
+is. 8 switches, 8 LEDs, 5 buttons and a small OLED, no 7-segment display (per the master XDC), so results are read by
+the ARM; until then the PL-only top shows TOHOST[6:0] on the LEDs. Fmax on the Zynq PL is a separate column.
 
-Plan (2026-11-21):
+Plan (2026-11-21, updated 2026-12-01):
 
-- No ZedBoard work before the 12/20 milestone.
+- Now (12/1): a PL-only build target, `make fmax BOARD=zedboard` (`fpga/rtl/zedboard_top.v`, `fpga/zedboard.xdc`,
+  pins and bank voltages from the master XDC: GCLK Y9, LEDs in bank 33 at 3.3 V, switches and BTNC in the
+  VADJ banks 35 / 34, set to LVCMOS18 for the master XDC's 1.8 V default of jumper J18; check J18). It needs
+  the Zynq-7000 devices, which the local Vivado 2025.2.1 does not have yet (no `zynq` under
+  `data/parts/xilinx`). `make prog BOARD=zedboard` attaches USB id 0403:6014, a guess to confirm with
+  `usbipd list` (override with `USB_ID=`). Before writing anything else: boot the factory SD card and check
+  the UART console, bind the JTAG with usbipd, and check the part, J18 and the LEDs against the board.
+- No other ZedBoard work before 2/20.
 - 2/20: bring-up (PS + PL, the ARM reads and writes one register in `soc.v`), then decide whether the host
   interface of 2/27 and 3/6 is AXI-Lite on the ZedBoard or a UART on the Nexys A7. With AXI-Lite there is no UART
   bridge to write (Xilinx IP), so the dates stay.

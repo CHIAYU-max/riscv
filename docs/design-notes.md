@@ -217,7 +217,7 @@ generation) and cost in money (energy or latency per X-ray fits an edge medical 
 
 ## Ideas taken from Gemmini
 
-Reviewed on 2026-11-20. Gemmini itself stays an optional reference for the loosely-coupled end (Next steps); these
+Reviewed on 2026-11-20. Gemmini itself was an optional reference for the loosely-coupled end (dropped from Next steps on 2026-12-01); these
 details shape the coprocessor of the coupling comparison and the cost model.
 
 1. **Post-processing on the way out of the accumulator.** Gemmini's array only multiplies; scaling, ReLU and pooling
@@ -1477,73 +1477,54 @@ assertions). Not used: the network-on-chip, cache, DRAM controller, links and pr
 
 ## Next steps
 
-- In the `dot4` valid / ready interface and later the coprocessor: a watchdog cycle counter with an error flag and a
-  disable bit that falls back to the RV32I loop (item 3 of the NC State section).
-- With the first PrimePower runs: activity from simulating the real U-Net block (VCD / SAIF), with and without
-  clock gating, and a breakdown by unit (register file, decode, ALU, `dot4`, memory) with and without `dot4`;
-  a first energy estimate per block from access counts (items 4, 8, 10 and 13 of the NC State section).
-- Before the one-layer board run (12/9 to 12/16): a script that picks the tile sizes for the 32 KiB data memory
-  with MAFAT's memory predictor (item 4 of the UT Austin section), so the board run does not search by trial.
-- During the one-layer board run (12/9 to 12/16): after `decoders.3.block.3`, measure the held-out layer
-  `decoders.3.block.0` (weights exported, golden model passes; item 4 of the ASU section) and report the cost
-  model's error on it.
-- Before the 3/27 hls4ml comparison: shrink the Vitis HLS 2025.2.1 `io_stream` failure to the smallest layer and
-  reuse factor that reproduce it, and sweep more reuse factors in HLS, synthesizing only the points on the LUT / DSP
-  / latency front (items 2 and 3 of the UT Dallas section).
-- Golden model of the sparse dot-product instruction in both forms (item 2 of the UT Austin section), compared with
-  `dot4` on `head.0.block.3` with the dental 2:4 mask. It needs no RTL and can be done at any time.
-- Cycle counts, LUT / FF / DSP and Fmax on the FPGA (Nexys A7; Basys3 as a build-only column) with and without
-  each instruction.
-- An accumulating `dot4` and post-increment loads, to measure how much of the 7-to-3 instruction reduction is real.
-  Both need compiler support to be used from C (see below).
-- Compiler support in LLVM's RISC-V backend, in steps:
-  1. Assembler and disassembler support, so that `dot4`, `max4` and `requant` can be written and are shown by
-     their names instead of `.insn`.
-  2. An intrinsic for each instruction, defined with TableGen and selected by the backend, replacing the inline
-     assembly in `sw/c/dot4.h` and `sw/c/nnops.h`.
-  3. Code generation for the post-increment loads and the accumulating `dot4`, so that the inner loop written with
-     the intrinsic compiles to the shorter sequence; then the U-Net block benchmark measures the hardware and
-     compiler changes together.
-  4. (Harder, later) recognizing the plain C byte-wise multiply-accumulate loop and turning it into `dot4` without
-     an intrinsic.
-- A coupling comparison on the same U-Net block (`head.0.block.3`, real weights), with three points:
-  1. tightly coupled: custom instructions in the core (`dot4`, `requant`);
-  2. loosely coupled: the same hls4ml `io_stream` design behind a memory-mapped or streaming wrapper, attached to
-     the core as a coprocessor with scratchpad buffers (not built yet);
-  3. standalone dataflow: the hls4ml `io_stream` design on its own (`docs/hls4ml-baseline.md` on the `hls4ml`
-     branch).
-  Points 2 and 3 use the same hls4ml design, so their difference is the cost of attaching it to a CPU (data movement
-  and control); points 1 and 2 compare custom instructions with a coprocessor. Each point is measured for cycles,
-  LUT / FF / DSP and Fmax, for how much of the network it can run without new hardware, and, for points 1 and 2
-  through the ASIC flow, for energy per MAC (PrimePower). The hand-written
-  coprocessor (decided 2026-11-21, after May, on the ZedBoard) is a small INT8 array (for example
-  8 x 8; weight or output stationary, chosen with the buffer model in item 6 of the UT Austin section) whose
-  processing elements follow SST (item 1 there): it stores 2:4 weights with their 2-bit indices in its own buffer,
-  skips the zeros, switches to dense for the output head, requantizes once as results drain (HMix, item 5), and
-  reads whole layers from DDR3: it compares hand-written RTL with HLS, and it is the first design here where 2:4 can pay off, joining
-  the dental project's INT8 + 2:4 accelerator candidate. A
-  per-layer cost model calibrated on these points extends them to latency and energy per panoramic X-ray and to a
-  small design-space sweep under one final metric (see "Ideas taken from ReaLLM and Chiplet Cloud"). Planned
-  for after May 2027; the UART bridge and control registers from the board test can be reused.
-- Ibex and VexRiscv as measured baselines on the same U-Net block (FPGA, and Ibex through the ASIC flow); see
-  "Ideas taken from Ibex, VexRiscv and CFU Playground". After 2/20, no fixed date.
-- MicroBlaze V with an hls4ml `io_stream` design on its AXI4-Stream links, as one more coupling point (optional,
-  FPGA only); see "Ideas taken from NaxRiscv, VexiiRiscv and MicroBlaze V". After May 2027.
-- A pipelined core, measured for what it changes about `dot4`, not as a sweep of pipeline depths (decided
-  2026-11-22). Depth trade-offs are known (more stages raise Fmax and lose CPI to hazards and branches), and the
-  project's question is coupling, so one pipelined version (5 stages) is built and the other depths are quoted:
-  VexRiscv's Artix-7 table (item 8 of the Ibex section) and, if cheap, Ibex `small` (2 stages) and `maxperf`
-  (3 stages) as extra rows in the baseline comparison above. Measured on the same U-Net block, with and without
-  `dot4`, for the single-cycle and the 5-stage core: cycles, Fmax, LUT / FF / DSP and time per block (cycles /
-  Fmax). The question to answer: does `dot4` (four 8-bit products and their sum) become the critical path of the
-  execute stage? If it does, compare a single-cycle `dot4` (and the Fmax it costs) with a two-cycle `dot4` behind
-  the valid / ready interface, where the core waits as VexRiscv's `CfuPlugin` does; the unit itself should not
-  change, which is the reason its interface follows CFU Playground's (item 6 of the Ibex section). A third option
-  (2026-12-01): split `dot4` across EX and MEM as VexRiscv's `MulPlugin` splits the multiplier, with forwarding
-  switches and a pessimistic hazard mode (items 10 to 13 of the Ibex section). The RVFI
-  wrapper (5/22 to 5/29) matters more here, since retire order and timing are no longer one instruction per
-  cycle. After 2/20, together with the baseline comparison, so that one table answers both the depth and the
-  custom-instruction questions; not before the SOP.
-- Gemmini in simulation (Chipyard, Verilator) as a reference point for the loosely-coupled end, run on the same
-  convolution layer for cycle counts. Optional and only if a paper or the SOP needs it: the install is large (many GB
-  and a conda environment, with 10 GB of memory in WSL), and it is not this project's own design.
+Rescheduled on 2026-12-01: the core was still a skeleton (rv32ui 0 / 40), so the dates moved and the list was cut
+to three tiers. What reaches the README and the SOP is whatever is done by then; nothing is planned around the SOP.
+Details stay in the "Ideas taken from" sections named below.
+
+**Main line, until 12/27**
+
+1. The RV32I core: rv32ui 40 / 40, the C programs and `make random-test RETIRE=1` (12/2 to 12/14).
+2. `dot4`, `requant` and `max4` in RTL: measured cycles of the U-Net block benchmark and a LUT / FF / DSP / Fmax
+   table with and without each instruction (Nexys A7; Basys3 and ZedBoard as build-only columns) (12/15 to 12/20).
+3. Nexys A7 demo, README results table (as in item 9 of the NC State section), repo made public once rv32ui passes
+   (12/21 to 12/27).
+4. If time is left: the Verilator simulation, then one layer with real weights on the board (`decoders.3.block.3`,
+   then the held-out `decoders.3.block.0` to report the cost model's error; item 4 of the ASU section), with the
+   tile sizes picked by MAFAT's predictor (item 4 of the UT Austin section).
+
+**After 2/20 (Saturdays)**
+
+1. ZedBoard bring-up (PS + PL, the ARM reads and writes one register of `soc.v`), then the host interface on the
+   board: register table, gated cycle counter, one host program for simulation and board, retire signature and
+   event counters (2/20 to 3/6).
+2. With and without `dot4` through the ASIC flow, with the first PrimePower runs on real block activity and a
+   breakdown by unit (dot unit / mux / control; NC State items 4, 8, 10 and 13, T-SAR in the UC Irvine section)
+   (3/13 to 3/20).
+3. Milestone: real weights and a real input tile bit-exact on the board (3/21); stretch: a whole layer at full
+   resolution on the ZedBoard.
+4. hls4ml comparison (3/27 to 4/17), after shrinking the Vitis HLS 2025.2.1 `io_stream` fault to a minimal case and
+   choosing reuse factors from synthesis only (UT Dallas items 2 and 3).
+5. One extension comparison, chosen on 4/24: either a 5-stage core with `dot4` (single-cycle, behind valid / ready,
+   or split across EX and MEM; Ibex section items 10 to 14) or Ibex / VexRiscv as measured baselines on the same
+   block. Not both before the other is done.
+6. RVFI wrapper and riscv-formal (5/22 to 5/29).
+
+**Research direction (after June 2027)**
+
+- The coupling comparison on one U-Net block: custom instructions in the core; the hls4ml `io_stream` design
+  attached to a core (a memory-mapped wrapper, or MicroBlaze V's AXI4-Stream links; NaxRiscv / MicroBlaze V
+  section); the hls4ml design on its own; and a hand-written small INT8 array that skips 2:4 zeros (SST-style PEs,
+  HMix requantization, whole layers from DDR3 on the ZedBoard). Cycles, LUT / FF / DSP, Fmax and energy per MAC,
+  then a per-layer cost model calibrated on these points for latency and energy per panoramic X-ray (ReaLLM and
+  Chiplet Cloud section). This joins the dental project's INT8 + 2:4 accelerator candidate.
+
+**If time allows (no date)**
+
+- Golden model of the sparse dot-product instruction in both forms (UT Austin item 2; no RTL needed).
+- An accumulating `dot4` and post-increment loads, with LLVM assembler support and intrinsics (steps 1 and 2 only;
+  pattern recognition of plain C loops is dropped).
+- A handshake bus outside the core, named ASIC configuration files, a testplan with coverage, and an INT8 / INT4
+  shared dot unit (`dot8`).
+- A watchdog with a disable bit in the `dot4` valid / ready interface and the coprocessor (NC State item 3).
+
+Dropped: Gemmini in simulation (large install, not this project's design).
