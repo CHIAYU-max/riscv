@@ -1263,12 +1263,117 @@ Scala. Their structure, test harness and interfaces do apply.
    own regression (`CUSTOM_SIMD_ADD=yes`). The pattern matches this project's: one decoder entry, one functional
    unit, one directed test. It is read, not copied.
 
+Items 10 to 14 were added on 2026-12-01 after reading six VexRiscv source files (branch `master`,
+`src/main/scala/vexriscv/`): `Stage.scala` and, under `plugin/`, `HazardSimplePlugin.scala`, `MulPlugin.scala`,
+`RegFilePlugin.scala`, `ShiftPlugins.scala` and `BranchPlugin.scala`. They all concern the 5-stage core (after
+2/20); none changes the single-cycle core before the SOP. VexRiscv's plugin framework itself is not taken: it
+depends on SpinalHDL, and the core is written by hand in SystemVerilog. Parameters and one packed struct per stage
+give most of the same effect.
+
+10. **A `dot4` split across stages, as `MulPlugin` splits the multiplier.** `MulPlugin` computes four 16 x 16
+    partial products in Execute, adds them partly in Memory and finishes in Write-back, so a multiply never stalls
+    and one can start every cycle. The same split gives `dot4` a third option next to the two in "Future work"
+    (single-cycle, or two cycles behind valid / ready): the four 8 x 8 products in EX and the adder tree in MEM.
+    Throughput stays one per cycle; only an instruction that uses the result right away waits, like a load-use
+    hazard. `MulPlugin`'s `inputBuffer` adds a register before the multiplier; the source comment says this keeps
+    the FPGA synthesis tool from duplicating registers into the DSP cell. Worth one Fmax run on the Nexys A7, whose
+    DSP48 slices have their own input and product registers.
+11. **Forwarding as parameters, with a per-instruction bypass flag.** `HazardSimplePlugin` takes
+    `bypassExecute`, `bypassMemory` and `bypassWriteBack`; each instruction also says whether its result may be
+    forwarded from Execute or Memory (`BYPASSABLE_EXECUTE_STAGE`, `BYPASSABLE_MEMORY_STAGE`), and a register match
+    that cannot be forwarded sets `haltByOther` (a stall). In this project `dot4` can be marked as not forwardable
+    from EX, trading one stall for a shorter path. Sweeping these switches is cheap and does not conflict with the
+    decision not to sweep pipeline depth: it shows the LUT / Fmax / CPI trade-off on one core.
+12. **A pessimistic hazard mode as a check for the fuzzer.** `pessimisticUseSrc`, `pessimisticWriteRegFile` and
+    `pessimisticAddressMatch` make the hazard logic treat more (with the last, every) in-flight instruction as a
+    conflict, so the core only stalls more. Running the same random tests in the normal and the pessimistic mode
+    must give the same retired instructions and writes; only the cycle counts may differ. This catches forwarding
+    bugs without a reference model and fits `make fuzz` / `make random-test`.
+13. **VexRiscv's per-stage control names.** `Stage.scala` defines `haltItself` ("should only be set by the
+    instruction itself"), `haltByOther`, `removeIt`, `flushIt`, `flushNext`, `isStuck` (`haltItself ||
+    haltByOther`) and `isFiring` (`isValid && !isStuck && !removeIt`, per its comment). Using the same names: `dot4`
+    waiting for its response is `haltItself` in EX, a later stage holding an earlier one is `haltByOther`, a taken
+    branch is `flushNext`. `isFiring` in the last stage is exactly "this instruction retires", the signal the retire
+    signature and event counters (5/8) and the RVFI wrapper (5/22 to 5/29) need.
+14. **Where branches resolve (`earlyBranch`).** `BranchPlugin` resolves branches in Execute when `earlyBranch` is
+    true and in Memory otherwise. In Execute fewer wrong-path instructions are flushed; in Memory the path is
+    shorter (inferred, not stated in the source). The 5-stage core picks Execute first and adds the option only if
+    Fmax is limited by the branch path.
+
+Not taken from these files: `LightShifterPlugin` (an iterative shifter, one bit per cycle, which only saves area
+and does not help the U-Net block) and the `SYNC` register-file read (`RegFilePlugin`, for block RAM): the current
+`rtl/reg32x32_2r.sv` reads asynchronously, which maps to LUT RAM on the Artix-7, already cheap at 32 x 32.
+
 Extension (decided 2026-11-22, after 2/20, no fixed date): **Ibex and VexRiscv as baselines.** Generated Verilog of
 Ibex (`small`) and VexRiscv (a small RV32I configuration, plus one with a CFU-style unit if time allows) runs the
 same U-Net block on the Nexys A7 and, for Ibex, through the same ASIC flow, giving cycles, LUT / FF / DSP, Fmax and
 energy per MAC next to this core with and without `dot4`. This does not break the rule in "Reused components": the
 baselines are only measured, never part of this project's design, kept outside `rtl/` (for example under
 `baselines/` with each project's license), and credited in the README.
+
+## Ideas taken from NaxRiscv, VexiiRiscv and MicroBlaze V
+
+Read on 2026-12-01. NaxRiscv: the README (github.com/SpinalHDL/NaxRiscv) and six pages of its documentation
+(spinalhdl.github.io/NaxRiscv-Rtd: introduction, performance, backend, simulation, execution units, abstraction);
+the frontend, load/store unit and branch prediction pages were not read. VexiiRiscv: the README only. MicroBlaze V:
+AMD's UG1629 sections "Custom Instructions" and "MicroBlaze V Core Configurability" as seen through a web search;
+the full guide was not read, and no LUT or Fmax numbers were found. No RTL is taken from any of them.
+
+NaxRiscv is by VexRiscv's author, also in SpinalHDL: an out-of-order core with register renaming, superscalar
+("ex : 2 decode, 3 execution units, 2 retire"), RV32 / RV64 IMAFDCSU, running Linux on an Arty A7, with the goal
+"a (relatively) low area usage and high fmax (not the best IPC)". On an Artix-7 (speed grade 3) the full RV32
+configuration is 13.3 KLUT, 10.3 KFF, 12 BRAM, 4 DSP at 155 MHz, 2.93 DMIPS/MHz and 5.02 CoreMark/MHz; the
+smallest listed RV32 configuration (1 decode, 1 ALU, 1 shared unit) is 10.8 KLUT at 155 MHz, 1.70 DMIPS/MHz and
+3.35 CoreMark/MHz. Out-of-order execution, renaming, caches, the MMU and branch prediction have nothing to do with
+this project's question (the cost of one U-Net block at different coupling levels), so they are not taken.
+
+1. **Static and dynamic latency units, to state where valid / ready is needed.** NaxRiscv's execution units
+   either have a fixed latency (`staticLatency = true`: the scheduler knows the cycle the result appears) or
+   wake their consumers themselves. In those terms the single-cycle `dot4` and the `dot4` split across EX and MEM
+   (item 10 of the Ibex and VexRiscv section) are fixed-latency: the hazard logic only needs the latency, and no
+   handshake is needed inside the core. The valid / ready interface matters at the variable-latency end, the
+   coprocessor. This sharpens the line between the coupling levels in the README and SOP, and matches the CX
+   proposal's levels (item 7 of the Ibex section).
+2. **Konata pipeline traces for the 5-stage core (after 2/20).** NaxRiscv's and VexiiRiscv's simulators write
+   Konata traces, which show how many cycles each instruction spends in each stage. Writing one more log file from
+   the testbench is cheap and helps with stalls and flushes, together with the pessimistic mode (item 12 of the
+   Ibex and VexRiscv section).
+3. **NaxRiscv as context for the general-purpose route in the SOP and README.** A general out-of-order design
+   spends 10 to 13 KLUT for roughly 3 to 5 CoreMark/MHz, while this project adds a small unit to a simple core for
+   one kernel (`dot8`: 1.71 to 1.76x fewer instructions). The numbers are Dhrystone and CoreMark, not this
+   workload, so they are quoted as background and never put in the same results table.
+4. **XOR / live-value-table multi-port memories, kept as a fallback for the coprocessor.** NaxRiscv's register
+   file gives each write port its own bank of dual-port RAM and picks the newest value with an XOR-based live value
+   table in distributed RAM. The core has one write port and does not need it; the coprocessor's input buffer is
+   banked 4/N times (ASU section, 2026-11-27), which should suffice. Only if that buffer needs several writers at
+   once.
+
+Already covered: NaxRiscv runs Spike in lock-step with the RTL in Verilator; this project already compares every
+retired instruction with `sw/iss.py` through the `retire_*` ports, and its own model knows `dot4`, which Spike does
+not. NaxRiscv's `SimdAddPlugin` example also sits on custom-0 (`0001011`), as `dot4` does.
+
+**VexiiRiscv** is "the successor of VexRiscv" ("Work in progress"): in-order, single or dual issue, configurable
+"from Cortex M0 up to a Cortex A53", with no FPGA numbers in its README. The baseline stays VexRiscv, which is
+mature and has the Artix-7 table (item 8 of the Ibex section); VexiiRiscv can be one more row if it is stable and
+has published numbers by then.
+
+**MicroBlaze V** is AMD's RISC-V soft core in Vivado (the guide has a 2024.1 edition, so the local 2025.2.1 should
+include it; not checked on this machine). It is not used as a main baseline:
+
+- UG1629's "Custom Instructions" are AMD's own: four instructions that get and put data on AXI4-Stream links
+  ("as generic I/O or connect directly to an external accelerator", blocking and non-blocking) and eight
+  extended-address loads and stores. No user-defined instruction such as `dot4` was found, so it cannot give a
+  with / without `dot4` comparison.
+- It is a Vivado IP for AMD FPGAs, probably encrypted as the classic MicroBlaze is (not checked), so it has no row
+  in the ASIC flow.
+
+Its stream instructions are, however, another coupling point between the custom instruction and the
+memory-mapped coprocessor: the processor pushes operands straight into an AXI4-Stream. The hls4ml design here
+already uses `io_stream`, so "MicroBlaze V + AXI4-Stream + hls4ml" fills the "hls4ml design attached to a core"
+point of the research direction with almost no interface of its own, and in AMD's standard style. Optional, after
+May 2027 with the coupling comparison: cycles, LUT and Fmax on the Nexys A7. Related work for that comparison: a
+2024 Chalmers master's thesis adds a composable extension (the CX proposal) to MicroBlaze V (only the search
+summary was read).
 
 ## Ideas taken from TheHuzz, HyPFuzz and MABFuzz (and Polar Sparsity)
 
@@ -1422,6 +1527,8 @@ assertions). Not used: the network-on-chip, cache, DRAM controller, links and pr
   for after May 2027; the UART bridge and control registers from the board test can be reused.
 - Ibex and VexRiscv as measured baselines on the same U-Net block (FPGA, and Ibex through the ASIC flow); see
   "Ideas taken from Ibex, VexRiscv and CFU Playground". After 2/20, no fixed date.
+- MicroBlaze V with an hls4ml `io_stream` design on its AXI4-Stream links, as one more coupling point (optional,
+  FPGA only); see "Ideas taken from NaxRiscv, VexiiRiscv and MicroBlaze V". After May 2027.
 - A pipelined core, measured for what it changes about `dot4`, not as a sweep of pipeline depths (decided
   2026-11-22). Depth trade-offs are known (more stages raise Fmax and lose CPI to hazards and branches), and the
   project's question is coupling, so one pipelined version (5 stages) is built and the other depths are quoted:
@@ -1431,7 +1538,9 @@ assertions). Not used: the network-on-chip, cache, DRAM controller, links and pr
   Fmax). The question to answer: does `dot4` (four 8-bit products and their sum) become the critical path of the
   execute stage? If it does, compare a single-cycle `dot4` (and the Fmax it costs) with a two-cycle `dot4` behind
   the valid / ready interface, where the core waits as VexRiscv's `CfuPlugin` does; the unit itself should not
-  change, which is the reason its interface follows CFU Playground's (item 6 of the Ibex section). The RVFI
+  change, which is the reason its interface follows CFU Playground's (item 6 of the Ibex section). A third option
+  (2026-12-01): split `dot4` across EX and MEM as VexRiscv's `MulPlugin` splits the multiplier, with forwarding
+  switches and a pessimistic hazard mode (items 10 to 13 of the Ibex section). The RVFI
   wrapper (5/22 to 5/29) matters more here, since retire order and timing are no longer one instruction per
   cycle. After 2/20, together with the baseline comparison, so that one table answers both the depth and the
   custom-instruction questions; not before the SOP.
