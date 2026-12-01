@@ -1504,7 +1504,7 @@ Details stay in the "Ideas taken from" sections named below.
    resolution on the ZedBoard.
 4. hls4ml comparison (3/27 to 4/17), after shrinking the Vitis HLS 2025.2.1 `io_stream` fault to a minimal case and
    choosing reuse factors from synthesis only (UT Dallas items 2 and 3).
-5. One extension comparison, chosen on 4/24: either a 5-stage core with `dot4` (single-cycle, behind valid / ready,
+5. One extension comparison (4/24 to 5/15, chosen on 4/24): either a 5-stage core with `dot4` (single-cycle, behind valid / ready,
    or split across EX and MEM; Ibex section items 10 to 14) or Ibex / VexRiscv as measured baselines on the same
    block. Not both before the other is done.
 6. RVFI wrapper and riscv-formal (5/22 to 5/29).
