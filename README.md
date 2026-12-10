@@ -6,12 +6,18 @@ the U-Net I use in my dental-imaging research.
 
 ## Status
 
-Work in progress: the core (`rtl/rv32i_core.v`) is not written yet. The building blocks are done:
+Work in progress. As of 2026-12-10 the core is in bring-up and passes **0 / 40** rv32ui tests (`make test`).
 
-- `rtl/alu.v`: `simple_alu`, a 32-bit ALU (add, sub, mul, and) with a zero flag
-- `rtl/reg32x32_2r.v`: `regfile_32x32_2r`, 32 × 32-bit registers, two asynchronous read ports, one synchronous write port
-- `rtl/top_processor.v`: a small FSM that drives the ALU and register file to sum a counter
-- `tb/tb_reg32x32.v`: testbench for `top_processor` (loads `tb/init.dat` into the register file)
+- `rtl/rv32i_core.sv`: core skeleton: PC register with PC + 4, instruction-field extraction, decoder instance; no
+  register file, ALU, branches or memory access connected yet
+- `rtl/decoder.sv`, `rtl/rv_pkg.sv`: control-signal struct and opcode constants; the decoder covers `LUI`, `JAL`,
+  stores and `ADDI` so far
+- `rtl/pc_reg.sv`: PC register, synchronous reset to 0
+- `rtl/alu.sv`: `simple_alu`, a 32-bit ALU (add, sub, mul, and) with a zero flag, from before the core (to be replaced
+  by the RV32I ALU)
+- `rtl/reg32x32_2r.sv`: `regfile_32x32_2r`, 32 x 32-bit registers, two asynchronous read ports, one synchronous write port
+- `rtl/top_processor.v`, `tb/tb_reg32x32.v`: an earlier exercise, a small FSM that drives the ALU and register file to
+  sum a counter
 
 The verification setup is ready: the riscv-tests rv32ui suite builds and runs against `rv32i_core` with `make test` (see below).
 
