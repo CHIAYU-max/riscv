@@ -119,8 +119,11 @@ module tb_core;
             $dumpvars(0, tb_core);
         end
         cycles = 0;
+        // Release reset at the falling edge after the 5th rising edge: the core first sees rst = 0 at the 6th
+        // rising edge, as with a nonblocking release at the 5th, but without a race in Verilator (which runs
+        // a nonblocking assignment in an initial block as a blocking one)
         repeat (5) @(posedge clk);
-        rst <= 1'b0;
+        @(negedge clk) rst = 1'b0;
     end
 
     always @(posedge clk) begin

@@ -2,7 +2,7 @@
 # Random-program tests: generate programs with sw/gen_random.py, build them, and either run them on the
 # golden model alone (checks the generator) or compare the core's trace with the golden model's.
 #
-# usage: sw/run_random.sh [--sim <vvp image> | --spike] [--custom] [--seed <first>] [--count <n>] [--length <n>]
+# usage: sw/run_random.sh [--sim <vvp image or Verilator binary> | --spike] [--custom] [--seed <first>] [--count <n>] [--length <n>]
 #   without --sim   each program must PASS on sw/iss.py
 #   with --spike    each program runs on Spike (sw/spike_trace.py) and on sw/iss.py, and every retired
 #                   instruction and store is compared (checks the golden model; not with --custom)
@@ -12,6 +12,7 @@
 # Exits non-zero if any program fails; the failing seeds are listed, and build/random/rand_<seed>.*
 # (assembly, dump, traces) are kept for debugging.
 set -u
+source "$(dirname "$0")/simcmd.sh"
 sim=""; spike=""; custom=""; seed=1; count=20; length=300
 while [ $# -gt 0 ]; do
     case $1 in
@@ -62,7 +63,7 @@ for ((s = seed; s < seed + count; s++)); do
         if line=$(python3 sw/iss.py $iss_flags $base.hex); then pass=$((pass + 1)); else echo "$line"; failed+=($s); fi
         continue
     fi
-    vvp -n $sim +HEX=$base.hex +NAME=$name +TRACE=$base.core > $base.sim.log
+    run_sim $sim +HEX=$base.hex +NAME=$name +TRACE=$base.core > $base.sim.log
     python3 sw/iss.py $iss_flags $base.hex --trace $base.ref > /dev/null
     if python3 sw/trace_diff.py $base.ref $base.core --dump $base.dump > $base.diff; then
         pass=$((pass + 1))

@@ -36,7 +36,10 @@
 # make sim       top_processor demo, Icarus Verilog
 # make lint [WIP=1]  Verilator lint of the core sources (rtl/*.sv and rtl/*.v); WIP=1 hides unused-signal and
 #                unused-parameter warnings while the core is half written (the CI and the final check use plain lint)
-# Tools (WSL): sudo apt install iverilog gcc-riscv64-unknown-elf
+# SIM=verilator  every target that runs the core (test, c-test, trace, random-test, block-test, bench, selftest, ...)
+#                uses a Verilator build of the same testbench instead of Icarus (build/vl/; faster on long programs,
+#                slower to compile), e.g. make test SIM=verilator, make random-test SIM=verilator RETIRE=1
+# Tools (WSL): sudo apt install iverilog verilator gcc-riscv64-unknown-elf
 
 RISCV_PREFIX ?= riscv64-unknown-elf-
 CC      := $(RISCV_PREFIX)gcc
@@ -61,6 +64,21 @@ DEMO_RTL := $(wildcard rtl/*.v)
 DEMO_TB  := tb/tb_reg32x32.v
 DEMO_TOP := tb_top_processor
 
+# Simulator for the core testbench (tb/tb_core.v): icarus (default) or verilator. RUN_SIM runs a compiled image
+# in the Makefile; the scripts in sw/ tell the two kinds apart themselves (sw/simcmd.sh, sw/simcmd.py).
+SIM ?= icarus
+ifeq ($(SIM),verilator)
+SIM_DIR := build/vl
+RUN_SIM :=
+else
+SIM_DIR := build
+RUN_SIM := vvp -n
+endif
+SIM_CORE        := $(SIM_DIR)/sim_core
+SIM_CORE_RETIRE := $(SIM_DIR)/sim_core_retire
+# Lint is make lint's job, so the simulation build hides lint and style warnings; --trace for +VCD
+VERILATOR_SIM := verilator --binary --timing --trace -O2 -Wno-lint -Wno-style --top-module tb_core
+
 # C programs (sw/c): crt0 + libgcc for multiply / divide; main's return value goes to TOHOST
 C_CFLAGS := -march=rv32i -mabi=ilp32 -O2 -ffreestanding -nostdlib -nostartfiles -T sw/c/link.ld -Wl,--no-warn-rwx-segments
 C_PROGS  ?= sum fib sort muldiv putc
@@ -77,14 +95,14 @@ USB_ID   ?= $(if $(filter zedboard,$(BOARD)),0403:6014,0403:6010)
 # environment, so sourcing is not needed for bit / fmax / prog
 VIVADO   ?= $(or $(shell command -v vivado 2>/dev/null),/Xilinx/2025.2.1/Vivado/bin/vivado)
 
-test: build/sim_core $(TEST_HEX)
-	sw/run_tests.sh build/sim_core $(TEST_HEX)
+test: $(SIM_CORE) $(TEST_HEX)
+	sw/run_tests.sh $(SIM_CORE) $(TEST_HEX)
 
-c-test: build/sim_core $(C_HEX)
-	sw/run_tests.sh build/sim_core $(C_HEX)
+c-test: $(SIM_CORE) $(C_HEX)
+	sw/run_tests.sh $(SIM_CORE) $(C_HEX)
 
-c-one: build/sim_core build/c/$(P).hex
-	vvp -n build/sim_core +HEX=build/c/$(P).hex +NAME=$(P) $(if $(VCD),+VCD)
+c-one: $(SIM_CORE) build/c/$(P).hex
+	$(RUN_SIM) $(SIM_CORE) +HEX=build/c/$(P).hex +NAME=$(P) $(if $(VCD),+VCD)
 
 build/c/%.elf: sw/c/programs/%.c sw/c/crt0.S sw/c/link.ld sw/c/mmio.h
 	mkdir -p build/c
@@ -116,20 +134,20 @@ prog:
 	    -tclargs $(BOARD) > build/program.out 2>&1 || true
 	@grep -E '^(PROGRAM_DONE|PROGRAM_ERROR|ERROR)' build/program.out; grep -q '^PROGRAM_DONE' build/program.out
 
-progress: $(if $(PLAN),,build/sim_core) $(TEST_HEX)
-	@python3 sw/progress.py $(if $(PLAN),,--sim build/sim_core) $(TEST_HEX)
+progress: $(if $(PLAN),,$(SIM_CORE)) $(TEST_HEX)
+	@python3 sw/progress.py $(if $(PLAN),,--sim $(SIM_CORE)) $(TEST_HEX)
 
-test-one: build/sim_core build/tests/$(T).hex
-	vvp -n build/sim_core +HEX=build/tests/$(T).hex +NAME=$(T) $(if $(VCD),+VCD)
+test-one: $(SIM_CORE) build/tests/$(T).hex
+	$(RUN_SIM) $(SIM_CORE) +HEX=build/tests/$(T).hex +NAME=$(T) $(if $(VCD),+VCD)
 
 TRACE_NAME = $(or $(T),$(P))
 TRACE_HEX  = $(if $(T),build/tests/$(T).hex,build/c/$(P).hex)
-TRACE_SIM  = $(if $(RETIRE),build/sim_core_retire,build/sim_core)
+TRACE_SIM  = $(if $(RETIRE),$(SIM_CORE_RETIRE),$(SIM_CORE))
 
 # The simulator and the golden model may both report FAIL; the comparison decides
 trace: $(TRACE_SIM) $(TRACE_HEX)
 	mkdir -p build/trace
-	-vvp -n $(TRACE_SIM) +HEX=$(TRACE_HEX) +NAME=$(TRACE_NAME) +TRACE=build/trace/$(TRACE_NAME).core $(if $(VCD),+VCD)
+	-$(RUN_SIM) $(TRACE_SIM) +HEX=$(TRACE_HEX) +NAME=$(TRACE_NAME) +TRACE=build/trace/$(TRACE_NAME).core $(if $(VCD),+VCD)
 	-python3 sw/iss.py $(TRACE_HEX) --trace build/trace/$(TRACE_NAME).ref
 	python3 sw/trace_diff.py build/trace/$(TRACE_NAME).ref build/trace/$(TRACE_NAME).core --dump $(TRACE_HEX:.hex=.dump)
 
@@ -269,24 +287,24 @@ block-mix: $(BLOCK_HEX)
 	done; exit $$fail
 
 # On rv32i_core: block_ref needs only RV32I, block_dot4 also dot4, block_nn and block_rb all three custom instructions
-block-test: build/sim_core build/c/block_ref.hex build/c/block_dot4.hex build/c/block_nn.hex build/c/block_rb.hex
+block-test: $(SIM_CORE) build/c/block_ref.hex build/c/block_dot4.hex build/c/block_nn.hex build/c/block_rb.hex
 	@for p in block_ref block_dot4 block_nn block_rb; do \
-	    vvp -n build/sim_core +HEX=build/c/$$p.hex +NAME=$$p +MAX_CYCLES=$(BLOCK_STEPS) | grep -E '^(PASS|FAIL|TIMEOUT|BADADDR|ERROR)'; \
+	    $(RUN_SIM) $(SIM_CORE) +HEX=build/c/$$p.hex +NAME=$$p +MAX_CYCLES=$(BLOCK_STEPS) | grep -E '^(PASS|FAIL|TIMEOUT|BADADDR|ERROR)'; \
 	done
 
 dot4-iss: $(DOT4_HEX)
 	@fail=0; for hex in $^; do python3 sw/iss.py --dot4 --max-steps $(BENCH_STEPS) $$hex || fail=1; done; exit $$fail
 
-dot4-test: build/sim_core build/c/dot4_test.hex build/c/conv_dot4.hex
-	sw/run_tests.sh build/sim_core build/c/dot4_test.hex build/c/conv_dot4.hex
+dot4-test: $(SIM_CORE) build/c/dot4_test.hex build/c/conv_dot4.hex
+	sw/run_tests.sh $(SIM_CORE) build/c/dot4_test.hex build/c/conv_dot4.hex
 
-nnops-test: build/sim_core build/c/nnops_test.hex
-	sw/run_tests.sh build/sim_core build/c/nnops_test.hex
+nnops-test: $(SIM_CORE) build/c/nnops_test.hex
+	sw/run_tests.sh $(SIM_CORE) build/c/nnops_test.hex
 
-bench: build/sim_core build/c/conv_ref.hex build/c/conv_mul.hex build/c/conv_dot4.hex
+bench: $(SIM_CORE) build/c/conv_ref.hex build/c/conv_mul.hex build/c/conv_dot4.hex
 	@python3 sw/iss.py --mul --max-steps $(BENCH_STEPS) build/c/conv_mul.hex
 	@for p in conv_ref conv_dot4; do \
-	    vvp -n build/sim_core +HEX=build/c/$$p.hex +NAME=$$p +MAX_CYCLES=$(BENCH_STEPS) | grep -E '^(PASS|FAIL|TIMEOUT|BADADDR|ERROR)'; \
+	    $(RUN_SIM) $(SIM_CORE) +HEX=build/c/$$p.hex +NAME=$$p +MAX_CYCLES=$(BENCH_STEPS) | grep -E '^(PASS|FAIL|TIMEOUT|BADADDR|ERROR)'; \
 	    python3 sw/iss.py --dot4 --max-steps $(BENCH_STEPS) build/c/$$p.hex; \
 	done
 
@@ -314,6 +332,14 @@ build/sim_core_retire: tb/tb_core.v $(CORE_RTL)
 	mkdir -p build
 	iverilog -g2012 -Wall -DRETIRE_TRACE -s tb_core -o $@ tb/tb_core.v $(CORE_RTL)
 
+build/vl/sim_core: tb/tb_core.v $(CORE_RTL)
+	mkdir -p build/vl
+	$(VERILATOR_SIM) -Mdir build/vl/obj_core -o ../sim_core tb/tb_core.v $(CORE_RTL)
+
+build/vl/sim_core_retire: tb/tb_core.v $(CORE_RTL)
+	mkdir -p build/vl
+	$(VERILATOR_SIM) -DRETIRE_TRACE -Mdir build/vl/obj_core_retire -o ../sim_core_retire tb/tb_core.v $(CORE_RTL)
+
 build/tests/%.elf: $(ISA_DIR)/rv32ui/%.S sw/env/riscv_test.h sw/env/link.ld
 	mkdir -p build/tests
 	$(CC) $(CFLAGS) -Isw/env -I$(ISA_DIR)/macros/scalar $< -o $@
@@ -324,9 +350,13 @@ build/tests/%.hex: build/tests/%.elf
 	$(OBJDUMP) -d $< > $(@:.hex=.dump)
 
 selftest:
-	mkdir -p build
+	mkdir -p $(SIM_DIR)
+ifeq ($(SIM),verilator)
+	$(VERILATOR_SIM) -Mdir build/vl/obj_selftest -o ../sim_selftest tb/tb_core.v tb/selftest_core.v
+else
 	iverilog -g2012 -Wall -s tb_core -o build/sim_selftest tb/tb_core.v tb/selftest_core.v
-	sw/run_tests.sh build/sim_selftest tb/selftest.hex
+endif
+	sw/run_tests.sh $(SIM_DIR)/sim_selftest tb/selftest.hex
 
 xsim:
 	mkdir -p build && cp tb/init.dat build/

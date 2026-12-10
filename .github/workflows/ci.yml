@@ -27,8 +27,8 @@ jobs:
             make lint WIP=1
             make lint || echo "full lint not clean yet (reporting only until rtl/.core-ready)"
           fi
-      - name: Testbench self-test
-        run: make selftest
+      - name: Testbench self-test (Icarus and Verilator)
+        run: make selftest && make selftest SIM=verilator
       - name: riscv-tests (rv32ui) and C programs
         # While the core is being written this step only reports progress and does not fail the build.
         # Add the empty file rtl/.core-ready once the core is complete: from then on every test has to pass.

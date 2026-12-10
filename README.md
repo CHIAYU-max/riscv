@@ -76,6 +76,11 @@ Icarus 12 limits to keep in mind:
 
 `make lint` runs Verilator's lint on the core sources, which catches latches and width mismatches that Icarus accepts.
 
+Every target that runs the core also takes `SIM=verilator` (`make test SIM=verilator`, `make random-test SIM=verilator
+RETIRE=1`, ...): the same testbench built with Verilator 5 (`--binary --timing`) into `build/vl/`, with the same
+plusargs and output. It takes longer to compile and runs long programs faster (about 2.8x on 5 million cycles with
+the core skeleton); Icarus stays the default.
+
 ## Memory map
 
 | Address | Simulation (`tb/tb_core.v`) | FPGA boards (`fpga/rtl/soc.v`) |

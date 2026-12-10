@@ -16,6 +16,8 @@ import subprocess
 import sys
 import tempfile
 
+from simcmd import sim_cmd
+
 # Bring-up order. Stage 0 is the first program (simple): li (LUI + ADDI), FENCE as a no-op and the TOHOST store
 # (SW). Stage 1 adds what every other test uses to check results (BNE) and to spin after a failure (JAL).
 STAGES = [
@@ -90,7 +92,7 @@ def stage_of(names):
 
 def run_core(sim, hex_path):
     name = os.path.basename(hex_path)[:-4]
-    out = subprocess.run(["vvp", "-n", sim, f"+HEX={hex_path}", f"+NAME={name}"], capture_output=True, text=True).stdout
+    out = subprocess.run([*sim_cmd(sim), f"+HEX={hex_path}", f"+NAME={name}"], capture_output=True, text=True).stdout
     lines = [l for l in out.splitlines() if re.match(r"(PASS|FAIL|TIMEOUT|BADADDR|ERROR)", l)]
     return lines[-1] if lines else f"ERROR   {name}: no result"
 

@@ -22,7 +22,7 @@ read-after-write pairs between consecutive instructions (prev class x next class
 pipelined core needs. RTL coverage (Verilator --coverage) is the next step once the core passes rv32ui.
 
 Check: --ref spike   the golden model (sw/iss.py) against Spike, every retired instruction and store
-       --ref core    the core (vvp image, --sim) against the golden model (needs the core)
+       --ref core    the core (vvp image or Verilator binary, --sim) against the golden model (needs the core)
 Policies: random (a fresh random test each time: random regression), rr (TheHuzz-style mutation, arms in
 round robin), ucb, exp3 (MABFuzz), ucb-dep (ucb plus our M12 dependency operator). Same test budget for each.
 
@@ -42,6 +42,8 @@ import sys
 import tempfile
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
+
+from simcmd import sim_cmd
 
 N_TI = 20
 DATA_WORDS = 64                        # 256-byte buffer, t6 at its middle (as in sw/gen_random.py)
@@ -262,7 +264,7 @@ def run_test(args):
             subprocess.run([sys.executable, str(ROOT / "sw/spike_trace.py"), f"{b}.elf", "--trace", f"{b}.other",
                             "--max-steps", str(steps)], capture_output=True, text=True)
         else:
-            subprocess.run(["vvp", "-n", sim, f"+HEX={b}.hex", "+NAME=fz", f"+TRACE={b}.other"], capture_output=True, text=True)
+            subprocess.run([*sim_cmd(sim), f"+HEX={b}.hex", "+NAME=fz", f"+TRACE={b}.other"], capture_output=True, text=True)
         diff = subprocess.run([sys.executable, str(ROOT / "sw/trace_diff.py"), f"{b}.ref", f"{b}.other", "--dump", f"{b}.dump"],
                               capture_output=True, text=True)
         res = {"bins": coverage(ref_lines, symbol(f"{b}.dump", "fz_body"), symbol(f"{b}.dump", "fz_end")), "pass": "PASS" in status, "status": status,
