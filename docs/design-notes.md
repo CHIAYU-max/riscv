@@ -867,7 +867,7 @@ lists Meta); his papers are used for ideas only.
    CIN 32 layer (`decoders.3.block.3`) and the CIN 96 layer (`decoders.3.block.0`), keeping the faster per layer.
 6. **One table across levels, same instruction count everywhere (from GPC).** GPC runs the same software from C++
    through an ISS and RTL to the FPGA and reports run time, instructions, cycles and CPI at each level; RTL
-   simulation runs a reduced workload. Here the README results table (12/21 to 12/27, see Next steps) uses that format: golden model,
+   simulation runs a reduced workload. Here the README results table (12/26 to 12/27, see Next steps) uses that format: golden model,
    ISS, RTL simulation (one tile), Nexys A7 (whole layer), with the rule that the instruction count is identical
    across ISS, RTL and board.
 7. **Local vs shared memory configurations, and WFI vs polling (from GPC).** GPC separates the effect of bus
@@ -1146,7 +1146,7 @@ itself. Their instruction sets, interfaces and verification methods do apply.
    command FIFO of the Merrimac section. The streamers (hwpe-stream) turn "a 3D strided pattern in TCDM" into
    valid / ready streams, the model for the DMA descriptors (Sequoia, item 4).
 7. **HWPE-Stream's handshake rules for every valid / ready interface.** Two rules from the HWPE-Stream protocol
-   apply to the `dot4` interface (12/15 to 12/20, see Next steps) and the bus outside the core: "the assertion of valid ... cannot
+   apply to the `dot4` interface (12/22 to 12/24, see Next steps) and the bus outside the core: "the assertion of valid ... cannot
    depend combinationally on the state of ready", and valid may drop only in the cycle after a handshake. They go
    into the testplan as assertions.
 8. **NE16 and NEureka as the closest published accelerators.** Both are HWPE-based convolution engines for PULP
@@ -1169,7 +1169,7 @@ itself. Their instruction sets, interfaces and verification methods do apply.
    multi-cycle unit, the hls4ml design or the coprocessor can sit behind it later without changing the core's side.
 10. **One configuration structure, as in CVA6.** CVA6's `config_pkg.sv` has a user-facing `cva6_user_cfg_t` (for
     example `XLEN`, `CvxifEn`) from which the full `cva6_cfg_t` is derived (`NrPMPEntries`, `BTBEntries`,
-    `PerfCounterEn`, ...), and its CI builds 35 named targets under `config/target/`. The switch for `dot4` (12/15 to 12/20)
+    `PerfCounterEn`, ...), and its CI builds 35 named targets under `config/target/`. The switch for `dot4` (12/22 to 12/24)
     and the ASIC configuration file (5/1) are fields of one package read by the RTL and the scripts, and each
     measured configuration gets a name.
 11. **Standard HPM counters.** CVA6 has six programmable counters (`MHPMCounterNum = 6` in `ariane_pkg.sv`) from
@@ -1238,7 +1238,7 @@ Scala. Their structure, test harness and interfaces do apply.
    `maxperf`, ...; the README's "micro" column is not a key in the file). This is the same idea as item 10 of the
    PULP and CVA6 section: the ASIC configuration files (5/1) give every measured configuration a name, so a row in
    a results table points to one file.
-6. **The CFU Playground interface as a reference for the `dot4` handshake (12/15 to 12/20).** "When the CPU
+6. **The CFU Playground interface as a reference for the `dot4` handshake (12/22 to 12/24).** "When the CPU
    executes that op code, it passes the contents of two registers to the CFU, waits for a response and puts the
    result back into a third register." The Verilog template (`proj/proj_template_v/cfu.v`, `module Cfu`) has
    these ports:
@@ -1279,7 +1279,7 @@ Scala. Their structure, test harness and interfaces do apply.
    This project's encoding already matches: `dot4`, `max4` and `requant` are R-type on custom-0 (`0001011`) with
    funct7 = 0 and funct3 = 0, 1 and 2 (`sw/iss.py`, `DOT4_OPCODE = 0x0B`), which are CFU function IDs 0, 1 and
    2; the 2:4 instruction `sdot8` uses custom-1 (`0x2B`), CFU Playground's `CUSTOM1`. The valid / ready
-   interface of `dot4` (12/15 to 12/20) takes the same eight signals: a command with a function ID and two
+   interface of `dot4` (12/22 to 12/24) takes the same eight signals: a command with a function ID and two
    operands, a response with one result, each with its own handshake. The single-cycle core can tie `rsp_ready` to
    1, but the unit keeps the "result waiting" state of the Amaranth class, so it needs no change behind a pipelined
    core or a bus.
@@ -1293,7 +1293,7 @@ Scala. Their structure, test harness and interfaces do apply.
    "variable latency CXUs with flow control". `dot4` with valid / ready is a variable-latency unit with flow
    control in those terms. Whether the levels have names such as L0 / L1 / L2 is in the CX specification PDF or its
    design-rationale slides, which were not read.
-8. **VexRiscv's Artix-7 numbers as an outside reference in the results table (12/21 to 12/27).** The README lists,
+8. **VexRiscv's Artix-7 numbers as an outside reference in the results table (12/26 to 12/27).** The README lists,
    synthesized "as toplevel on the fastest speed grade": "VexRiscv small (RV32I, 0.52 DMIPS/MHz, no datapath
    bypass, no interrupt) -> Artix 7 -> 243 MHz 504 LUT 505 FF", the same with interrupts at 240 MHz / 556 LUT /
    566 FF, and "small and productive (RV32I, 0.82 DMIPS/MHz)" at 232 MHz / 816 LUT / 534 FF. They are quoted next
@@ -1523,13 +1523,16 @@ Rescheduled on 2026-12-01: the core was still a skeleton (rv32ui 0 / 40), so the
 to three tiers. What reaches the README and the SOP is whatever is done by then; nothing is planned around the SOP.
 Details stay in the "Ideas taken from" sections named below.
 
+Moved again on 2026-12-10: no core work had started by then, and school deadlines and midterms fill 12/10 to
+12/16, so every step below starts after that. The pause from 12/28 to 2/19 is unchanged.
+
 **Main line, until 12/27**
 
-1. The RV32I core: rv32ui 40 / 40, the C programs and `make random-test RETIRE=1` (12/2 to 12/14).
+1. The RV32I core: rv32ui 40 / 40, the C programs and `make random-test RETIRE=1` (12/15 to 12/21).
 2. `dot4`, `requant` and `max4` in RTL: measured cycles of the U-Net block benchmark and a LUT / FF / DSP / Fmax
-   table with and without each instruction (Nexys A7; Basys3 and ZedBoard as build-only columns) (12/15 to 12/20).
+   table with and without each instruction (Nexys A7; Basys3 and ZedBoard as build-only columns) (12/22 to 12/24).
 3. Nexys A7 demo, README results table (as in item 9 of the NC State section), repo made public once rv32ui passes
-   (12/21 to 12/27).
+   (12/26 to 12/27).
 4. If time is left: the Verilator simulation, then one layer with real weights on the board (`decoders.3.block.3`,
    then the held-out `decoders.3.block.0` to report the cost model's error; item 4 of the ASU section), with the
    tile sizes picked by MAFAT's predictor (item 4 of the UT Austin section).
