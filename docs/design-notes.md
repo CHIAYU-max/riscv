@@ -1533,9 +1533,11 @@ Moved again on 2026-12-10: no core work had started by then, and school deadline
    table with and without each instruction (Nexys A7; Basys3 and ZedBoard as build-only columns) (12/22 to 12/24).
 3. Nexys A7 demo, README results table (as in item 9 of the NC State section), repo made public once rv32ui passes
    (12/26 to 12/27).
-4. If time is left: the Verilator simulation, then one layer with real weights on the board (`decoders.3.block.3`,
+4. If time is left: one layer with real weights on the board (`decoders.3.block.3`,
    then the held-out `decoders.3.block.0` to report the cost model's error; item 4 of the ASU section), with the
    tile sizes picked by MAFAT's predictor (item 4 of the UT Austin section).
+
+Done ahead of the core (2026-12-10): the Verilator simulation, `make ... SIM=verilator` (README, after `make lint`).
 
 **After 2/20 (Saturdays)**
 
