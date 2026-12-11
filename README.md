@@ -272,7 +272,15 @@ so it can be profiled before deciding whether they are worth the hardware. Golde
 `rs2 = {zp[31:24], 3'b0, shift[20:16], M[15:0]}`, built with `REQUANT_PARAMS(M, shift, zp)`: the scale is
 `M / 2^shift` with a u16 `M`, so per-channel scales just load a different `rs2`. `round = 1 << (shift - 1)`
 (round half up; 0 when `shift = 0`). With the output zero point at 0 the clamp at 0 is the ReLU.
-Open for the RTL: the 32 x 16 product needs two DSP48E1 slices (25 x 18), or one if the accumulator is limited to 24 bits.
+The bias is an integer at the accumulator's scale (as in TFLite's INT8 scheme), added with one `add` before
+`requant`; decided on 2026-12-11 against keeping 8 fractional bits as the dental fixed-point rule does. On the whole
+`decoders.3.block.3` layer (8 validation ROIs, 16,777,216 outputs; the dental repository's `riscv_layer_check.py`)
+the two differ in 0.023% of the outputs, by 1 LSB at most, and all of the difference comes from the fractional bias
+(with the bias rounded to an integer the dental formula matches `requant` exactly); against the float layer the integer
+bias is off in 0.854% of the outputs and the fractional bias in 0.844%. A fractional bias cannot be added in software
+(the accumulator shifted left by 8 overflows 32 bits) and would widen the product to 40 x 16.
+Open for the RTL: the 32 x 16 product needs two DSP48E1 slices (25 x 18), or one if the accumulator is limited to 25
+bits (signed), which holds the worst case only up to CIN 57 (9 x CIN x 255 x 127 plus the bias).
 
 - `sw/c/nnops.h`: `max4()`, `requant()` through `.insn r 0x0B, 1 / 2, 0, ...`, and the plain C `max4_ref()`, `requant_ref()`.
 - `sw/c/bench/nnops_test.c`: 8 hand-computed `requant` results (checks the C reference too), 128 `max4` pairs and
