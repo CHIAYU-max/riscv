@@ -47,6 +47,7 @@ when it happens. Gemmini in simulation is dropped (Next steps).
   - Ideas taken from TheHuzz, HyPFuzz and MABFuzz (and Polar Sparsity)
   - Ideas taken from ca2026-mycpu (NCKU computer architecture) and ACT4
 - Decisions and plan:
+  - Predictions for the RTL (written 2026-12-11, before the core exists)
   - Reused components
   - Next steps
 
@@ -1576,6 +1577,33 @@ stub (`-g`) but no per-instruction trace, so it is not added next to Spike.
 Not taken: Chisel and the Scala golden model (`Iss`, `CoSim2`), ca2026's per-cycle observation format and web
 viewer, rv32emu and semu as references (Spike covers RV32I), shecc (a teaching compiler with no custom-instruction
 support; it could only add a second compiler for the C tests).
+
+## Predictions for the RTL (written 2026-12-11, before the core exists)
+
+Item 5 of the ca2026-mycpu section: written down before the measurement of 12/22 to 12/24 and compared with it
+afterwards, whatever the result. Estimates only; nothing below has been synthesized. Board: Nexys A7-100T,
+Vivado 2025.2.1, `MEM_KIB=32` unless stated.
+
+| Part | Predicted LUT | DSP | Reasoning |
+| --- | ---: | ---: | --- |
+| RV32I core, register file as LUT RAM | 500 to 900 | 0 | decoder, ALU with a barrel shifter, branch compare, next-PC adders, load / store lanes, write-back mux |
+| (register file as flip-flops instead) | +600 to 800 | 0 | two 32-to-1 read multiplexers of 32 bits, plus 1,024 FF |
+| `dot4`, `USE_DSP=0` | 250 to 350 | 0 | four 8 x 9 signed LUT multipliers and a three-adder tree |
+| `dot4`, `USE_DSP=1` | 0 to 60 | 4 | the adder tree, unless it goes into the DSP post-adders |
+| `requant` | 120 to 200 | 1 | 25 x 16 product in the DSP; a 41-bit arithmetic shift by 0..31, rounding, zero point and clamp in LUTs |
+| `max4` | 30 to 60 | 0 | four 8-bit compares and multiplexers |
+| 32 KiB memory (measured) | 9,355 | 0 | `docs/nexys-a7.md`, "Memory cost" |
+
+Timing. One memory read alone reaches 63.5 MHz at 32 KiB and 72.8 MHz at 8 KiB (about 15.7 and 13.7 ns). The
+single-cycle core's longest path should be a load: instruction read, decode, register read, address add, data read,
+byte selection and sign extension, register write, so about two memory reads plus 8 to 12 ns.
+- Core Fmax: 24 to 32 MHz at 32 KiB and 28 to 38 MHz at 8 KiB. The board clock is 25 MHz, so **timing at 32 KiB
+  may be tight**; if it fails, the fallbacks are `CORE_MHZ=20` or a smaller `MEM_KIB`, and the README states which.
+- The custom instructions do not lengthen the longest path: `dot4` and `requant` sit after one memory read
+  (instruction read, decode, register read, about 6 to 12 ns of logic, write back), not after two. So Fmax with and
+  without them should differ by no more than placement noise (about 5%), and `USE_DSP=0` and `1` likewise.
+- Cycles: with CPI = 1, `make block-test` gives the golden model's instruction counts (README, "U-Net block
+  benchmark") to within a few cycles of reset and halt.
 
 ## Reused components
 

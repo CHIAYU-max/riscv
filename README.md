@@ -237,7 +237,10 @@ and `rs2` lanes signed (s8 weights): in the OpenVINO INT8 version of the U-Net, 
 convolution except the first are unsigned and the weights are symmetric INT8, the same split as Intel VNNI
 `vpdpbusd`. `make ... DOT4_ACT=signed` builds the programs for s8 x s8 instead (also flip `DOT4_RS1_SIGNED`
 in `sw/iss.py`).
-Whether to accumulate into `rd`, saturate, or use DSP48 slices is still open.
+Decided on 2026-12-11 for the RTL: `dot4` does not accumulate into `rd` (that needs a third register-file read
+port; an accumulating `dot4` stays in design-notes "Next steps"), and it does not saturate (the result is at most
+4 x 255 x 128 = 130,560 in magnitude, 18 bits signed). The RTL gets a `USE_DSP` parameter (four DSP48E1 slices or
+LUT multipliers), and `make fmax` measures both.
 
 | Target | What it runs |
 | --- | --- |
@@ -279,8 +282,12 @@ the two differ in 0.023% of the outputs, by 1 LSB at most, and all of the differ
 (with the bias rounded to an integer the dental formula matches `requant` exactly); against the float layer the integer
 bias is off in 0.854% of the outputs and the fractional bias in 0.844%. A fractional bias cannot be added in software
 (the accumulator shifted left by 8 overflows 32 bits) and would widen the product to 40 x 16.
-Open for the RTL: the 32 x 16 product needs two DSP48E1 slices (25 x 18), or one if the accumulator is limited to 25
-bits (signed), which holds the worst case only up to CIN 57 (9 x CIN x 255 x 127 plus the bias).
+Decided on 2026-12-11 for the RTL: the product uses one DSP48E1, so `rs1` (accumulator + bias) is taken as 25 bits
+signed, the width of its A port; there is no saturation in hardware. For arbitrary weights the worst case
+(9 x CIN x 255 x 128 plus the bias) fits only up to CIN 57, so `sw/export_layer.py` checks the bound of each real
+layer (255 x the sum of a channel's positive or negative weights, plus its bias, over all output channels) and
+stops if it does not fit. On the dental fold-0 model: `decoders.3.block.3` (CIN 32) is bounded by 23 bits and
+`decoders.3.block.0` (CIN 96) by 24 bits, and on its 112 validation ROIs neither goes past 21 bits.
 
 - `sw/c/nnops.h`: `max4()`, `requant()` through `.insn r 0x0B, 1 / 2, 0, ...`, and the plain C `max4_ref()`, `requant_ref()`.
 - `sw/c/bench/nnops_test.c`: 8 hand-computed `requant` results (checks the C reference too), 128 `max4` pairs and
