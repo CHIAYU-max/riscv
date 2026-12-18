@@ -77,7 +77,8 @@ The system on the Nexys A7. Every block except the core is done and was checked 
 (2026-11-21); the core is in bring-up (see [Status](#status)).
 
 ```mermaid
-flowchart LR
+%%{init: {"theme": "base", "themeVariables": {"fontSize": "20px", "primaryColor": "#e8f2ff", "primaryBorderColor": "#257de0", "primaryTextColor": "#191919", "lineColor": "#4a4a4a", "edgeLabelBackground": "#ffffff", "clusterBkg": "#fffbea", "clusterBorder": "#f2a600"}}}%%
+flowchart TB
     clk["100 MHz board clock"] --> mmcm["MMCM<br/>core clock, 25 MHz default"]
     mmcm --> core
     subgraph soc["soc (fpga/rtl/soc.v)"]
@@ -91,13 +92,23 @@ flowchart LR
     mmio --> seg["8-digit 7-segment display"]
     mmio --> led["LED[15:0]"]
     sw["SW[15:0]"] --> mmio
+    classDef core fill:#cfe3ff,stroke:#257de0,stroke-width:2px,color:#0b2e5c
+    classDef mem fill:#c9f5e9,stroke:#00b894,stroke-width:2px,color:#06392d
+    classDef io fill:#ffe1cf,stroke:#f47230,stroke-width:2px,color:#5a2208
+    classDef ext fill:#ffffff,stroke:#8a8a8a,stroke-width:1.5px,color:#191919
+    classDef sim fill:#ead9ff,stroke:#6a4ce2,stroke-width:2px,color:#2a1670
+    class core core
+    class mem mem
+    class mmio io
+    class clk,mmcm,seg,led,sw ext
 ```
 
 The verification flow. The same program hex runs on the core in simulation and on the golden model; CI runs it on
 every push.
 
 ```mermaid
-flowchart LR
+%%{init: {"theme": "base", "themeVariables": {"fontSize": "20px", "primaryColor": "#e8f2ff", "primaryBorderColor": "#257de0", "primaryTextColor": "#191919", "lineColor": "#4a4a4a", "edgeLabelBackground": "#ffffff", "clusterBkg": "#fffbea", "clusterBorder": "#f2a600"}}}%%
+flowchart TB
     rv["riscv-tests rv32ui<br/>(40 tests)"] --> hex["program hex"]
     c["C programs<br/>sum, fib, sort, muldiv, putc"] --> hex
     rnd["random programs<br/>sw/gen_random.py<br/>(CUSTOM=1 adds the custom instructions)"] --> hex
@@ -106,6 +117,16 @@ flowchart LR
     tb -- "TOHOST store" --> res["pass / fail n"]
     tb -- "stores, retire ports" --> cmp["make trace<br/>first mismatch"]
     iss -- "reference trace" --> cmp
+    classDef core fill:#cfe3ff,stroke:#257de0,stroke-width:2px,color:#0b2e5c
+    classDef mem fill:#c9f5e9,stroke:#00b894,stroke-width:2px,color:#06392d
+    classDef io fill:#ffe1cf,stroke:#f47230,stroke-width:2px,color:#5a2208
+    classDef ext fill:#ffffff,stroke:#8a8a8a,stroke-width:1.5px,color:#191919
+    classDef sim fill:#ead9ff,stroke:#6a4ce2,stroke-width:2px,color:#2a1670
+    class rv,c,rnd ext
+    class hex mem
+    class tb core
+    class iss sim
+    class res,cmp io
 ```
 
 The core's datapath and control will be drawn from the RTL once it passes rv32ui.
