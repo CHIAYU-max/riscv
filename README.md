@@ -7,6 +7,7 @@ the U-Net I use in my dental-imaging research.
 ## Contents
 
 - [Status](#status): what works today · [Roadmap](#roadmap) · [Layout](#layout)
+- [Architecture](#architecture): system and verification flow diagrams
 - [Core interface](#core-interface): ports the testbench expects · [Memory map](#memory-map)
 - [C programs](#c-programs): build C for the core
 - [FPGA board (Nexys A7-100T)](#fpga-board-nexys-a7-100t): build and program the board
@@ -63,10 +64,51 @@ sw/                  hex conversion and test runner scripts
 fpga/                board-independent SoC (core + memory + I/O), Basys3 and Nexys A7 top levels, XDC, Vivado scripts
 asic/                TSMC 0.13 um flow: DC, ICC2, post-layout simulation, PrimeTime / PrimePower, ICV (asic/README.md)
 third_party/         riscv-tests (git submodule)
-docs/                design notes (related work, limits, plans)
+docs/                design notes (related work, limits, plans); figures/ drawn by docs/make_figures.py
 ```
 
 After cloning, fetch the tests with `git submodule update --init` (not `--recursive`; the tests' own `env` submodule is not used).
+
+<sub>[↑ Contents](#contents)</sub>
+
+## Architecture
+
+The system on the Nexys A7. Every block except the core is done and was checked on the board with a stand-in core
+(2026-11-21); the core is in bring-up (see [Status](#status)).
+
+```mermaid
+flowchart LR
+    clk["100 MHz board clock"] --> mmcm["MMCM<br/>core clock, 25 MHz default"]
+    mmcm --> core
+    subgraph soc["soc (fpga/rtl/soc.v)"]
+        core["rv32i_core<br/>single-cycle RV32I<br/>+ dot4 / requant / max4 (planned)"]
+        mem["RAM, 32 KiB distributed RAM<br/>0x0000_0000, loaded from the program hex"]
+        mmio["memory-mapped I/O<br/>0x8000_0000 TOHOST, LED, SEG, SW"]
+        core -- "imem_addr / imem_rdata" --> mem
+        core -- "dmem_addr / wdata / wstrb / rdata" --> mem
+        core -- "dmem_addr[31] = 1" --> mmio
+    end
+    mmio --> seg["8-digit 7-segment display"]
+    mmio --> led["LED[15:0]"]
+    sw["SW[15:0]"] --> mmio
+```
+
+The verification flow. The same program hex runs on the core in simulation and on the golden model; CI runs it on
+every push.
+
+```mermaid
+flowchart LR
+    rv["riscv-tests rv32ui<br/>(40 tests)"] --> hex["program hex"]
+    c["C programs<br/>sum, fib, sort, muldiv, putc"] --> hex
+    rnd["random programs<br/>sw/gen_random.py<br/>(CUSTOM=1 adds the custom instructions)"] --> hex
+    hex --> tb["testbench tb/tb_core.v<br/>Icarus or Verilator"]
+    hex --> iss["golden model sw/iss.py"]
+    tb -- "TOHOST store" --> res["pass / fail n"]
+    tb -- "stores, retire ports" --> cmp["make trace<br/>first mismatch"]
+    iss -- "reference trace" --> cmp
+```
+
+The core's datapath and control will be drawn from the RTL once it passes rv32ui.
 
 <sub>[↑ Contents](#contents)</sub>
 
@@ -343,6 +385,8 @@ Golden-model instruction counts (2026-11-06), default tile: 32 input channels, 4
 | `block_dot4` (dot4) | 120,341 | 76,261 (63%) | 42,678 (35%) | 510 |
 | `block_nn` (dot4 + requant + max4) | 78,503 | 76,261 (97%) | 1,144 | 206 |
 | `block_rb` (`block_nn` + 2 x 4 register blocking) | 33,324 | 31,080 (93%) | 1,146 | 206 |
+
+![Golden-model instructions per build of the U-Net block, and the share of convolution, requant and pooling](docs/figures/block_instructions.svg)
 
 - With dot4 alone, `requant` becomes 35% of the block: without the M extension, the 32 x 16-bit product goes through
   `__muldi3` (about 330 instructions per output). The `requant` instruction removes it, 1.5x on the whole block.

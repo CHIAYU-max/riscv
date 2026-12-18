@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="560" viewBox="0 0 880 560" role="img" aria-label="U-Net block benchmark: golden-model instructions per build, and the share of convolution, requant and pooling">
+<rect width="880" height="560" fill="#ffffff"/>
+<text x="24.0" y="34.0" font-size="17" fill="#191919" text-anchor="start" font-weight="600" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">U-Net block benchmark: instructions per build</text>
+<text x="24.0" y="56.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Golden-model instruction counts, not core cycles (one tile: 32 input channels, 4x4 outputs, 8 output channels, 36,864 MACs)</text>
+<text x="24.0" y="86.0" font-size="14" fill="#191919" text-anchor="start" font-weight="600" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Total instructions (log scale)</text>
+<line x1="300.0" y1="96" x2="300.0" y2="262" stroke="#e4e4e4" stroke-width="1"/>
+<text x="300.0" y="276.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">10k</text>
+<line x1="463.3" y1="96" x2="463.3" y2="262" stroke="#e4e4e4" stroke-width="1"/>
+<text x="463.3" y="276.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">100k</text>
+<line x1="626.7" y1="96" x2="626.7" y2="262" stroke="#e4e4e4" stroke-width="1"/>
+<text x="626.7" y="276.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">1M</text>
+<line x1="790.0" y1="96" x2="790.0" y2="262" stroke="#e4e4e4" stroke-width="1"/>
+<text x="790.0" y="276.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">10M</text>
+<text x="288.0" y="113.0" font-size="13" fill="#191919" text-anchor="end" font-weight="600" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">block_ref</text>
+<text x="288.0" y="127.0" font-size="11" fill="#666666" text-anchor="end" font-weight="normal" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">RV32I</text>
+<path d="M300.00,100.00 H729.71 Q733.71,100.00 733.71,104.00 V112.00 Q733.71,116.00 729.71,116.00 H300.00 Q300.00,116.00 300.00,116.00 V100.00 Q300.00,100.00 300.00,100.00 Z" fill="#257de0"/>
+<text x="739.7" y="113.0" font-size="12" fill="#191919" text-anchor="start" font-weight="normal" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">4,522,232</text>
+<text x="288.0" y="147.0" font-size="13" fill="#191919" text-anchor="end" font-weight="600" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">block_mul</text>
+<text x="288.0" y="161.0" font-size="11" fill="#666666" text-anchor="end" font-weight="normal" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">RV32IM (golden model only)</text>
+<path d="M300.00,134.00 H531.49 Q535.49,134.00 535.49,138.00 V146.00 Q535.49,150.00 531.49,150.00 H300.00 Q300.00,150.00 300.00,150.00 V134.00 Q300.00,134.00 300.00,134.00 Z" fill="#257de0"/>
+<text x="541.5" y="147.0" font-size="12" fill="#191919" text-anchor="start" font-weight="normal" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">276,558</text>
+<text x="288.0" y="181.0" font-size="13" fill="#191919" text-anchor="end" font-weight="600" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">block_dot4</text>
+<text x="288.0" y="195.0" font-size="11" fill="#666666" text-anchor="end" font-weight="normal" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">dot4</text>
+<path d="M300.00,168.00 H472.47 Q476.47,168.00 476.47,172.00 V180.00 Q476.47,184.00 472.47,184.00 H300.00 Q300.00,184.00 300.00,184.00 V168.00 Q300.00,168.00 300.00,168.00 Z" fill="#257de0"/>
+<text x="482.5" y="181.0" font-size="12" fill="#191919" text-anchor="start" font-weight="normal" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">120,341</text>
+<text x="288.0" y="215.0" font-size="13" fill="#191919" text-anchor="end" font-weight="600" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">block_nn</text>
+<text x="288.0" y="229.0" font-size="11" fill="#666666" text-anchor="end" font-weight="normal" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">dot4 + requant + max4</text>
+<path d="M300.00,202.00 H442.16 Q446.16,202.00 446.16,206.00 V214.00 Q446.16,218.00 442.16,218.00 H300.00 Q300.00,218.00 300.00,218.00 V202.00 Q300.00,202.00 300.00,202.00 Z" fill="#257de0"/>
+<text x="452.2" y="215.0" font-size="12" fill="#191919" text-anchor="start" font-weight="normal" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">78,503</text>
+<text x="288.0" y="249.0" font-size="13" fill="#191919" text-anchor="end" font-weight="600" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">block_rb</text>
+<text x="288.0" y="263.0" font-size="11" fill="#666666" text-anchor="end" font-weight="normal" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">block_nn + register blocking</text>
+<path d="M300.00,236.00 H381.38 Q385.38,236.00 385.38,240.00 V248.00 Q385.38,252.00 381.38,252.00 H300.00 Q300.00,252.00 300.00,252.00 V236.00 Q300.00,236.00 300.00,236.00 Z" fill="#257de0"/>
+<text x="391.4" y="249.0" font-size="12" fill="#191919" text-anchor="start" font-weight="normal" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">33,324</text>
+<text x="24.0" y="304.0" font-size="14" fill="#191919" text-anchor="start" font-weight="600" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Share of the instructions</text>
+<rect x="300" y="293" width="12" height="12" rx="3" fill="#257de0"/>
+<text x="318.0" y="304.0" font-size="12" fill="#191919" text-anchor="start" font-weight="normal" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">conv</text>
+<rect x="370" y="293" width="12" height="12" rx="3" fill="#f47230"/>
+<text x="388.0" y="304.0" font-size="12" fill="#191919" text-anchor="start" font-weight="normal" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">requant</text>
+<rect x="461" y="293" width="12" height="12" rx="3" fill="#00b894"/>
+<text x="479.0" y="304.0" font-size="12" fill="#191919" text-anchor="start" font-weight="normal" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">pool</text>
+<rect x="531" y="293" width="12" height="12" rx="3" fill="#c8c8c8"/>
+<text x="549.0" y="304.0" font-size="12" fill="#191919" text-anchor="start" font-weight="normal" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">other</text>
+<text x="288.0" y="347.0" font-size="13" fill="#191919" text-anchor="end" font-weight="600" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">block_ref</text>
+<path d="M304.00,334.00 H783.22 Q783.22,334.00 783.22,334.00 V350.00 Q783.22,350.00 783.22,350.00 H304.00 Q300.00,350.00 300.00,346.00 V338.00 Q300.00,334.00 304.00,334.00 Z" fill="#257de0"/>
+<text x="541.6" y="346.5" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="600" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">99%</text>
+<path d="M785.22,334.00 H787.85 Q787.85,334.00 787.85,334.00 V350.00 Q787.85,350.00 787.85,350.00 H785.22 Q785.22,350.00 785.22,350.00 V334.00 Q785.22,334.00 785.22,334.00 Z" fill="#f47230"/>
+<path d="M789.85,334.00 H790.65 Q790.65,334.00 790.65,334.00 V350.00 Q790.65,350.00 790.65,350.00 H789.85 Q789.85,350.00 789.85,350.00 V334.00 Q789.85,334.00 789.85,334.00 Z" fill="#00b894"/>
+<path d="M789.90,334.00 H790.30 Q790.70,334.00 790.70,334.40 V349.60 Q790.70,350.00 790.30,350.00 H789.90 Q789.90,350.00 789.90,350.00 V334.00 Q789.90,334.00 789.90,334.00 Z" fill="#c8c8c8"/>
+<text x="796.0" y="347.0" font-size="11" fill="#666666" text-anchor="start" font-weight="normal" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">requant 0.9%</text>
+<text x="288.0" y="381.0" font-size="13" fill="#191919" text-anchor="end" font-weight="600" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">block_mul</text>
+<path d="M304.00,368.00 H776.02 Q776.02,368.00 776.02,368.00 V384.00 Q776.02,384.00 776.02,384.00 H304.00 Q300.00,384.00 300.00,380.00 V372.00 Q300.00,368.00 304.00,368.00 Z" fill="#257de0"/>
+<text x="538.0" y="380.5" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="600" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">98%</text>
+<path d="M778.02,368.00 H785.52 Q785.52,368.00 785.52,368.00 V384.00 Q785.52,384.00 785.52,384.00 H778.02 Q778.02,384.00 778.02,384.00 V368.00 Q778.02,368.00 778.02,368.00 Z" fill="#f47230"/>
+<path d="M787.52,368.00 H788.32 Q788.32,368.00 788.32,368.00 V384.00 Q788.32,384.00 788.32,384.00 H787.52 Q787.52,384.00 787.52,384.00 V368.00 Q787.52,368.00 787.52,368.00 Z" fill="#00b894"/>
+<path d="M788.42,368.00 H789.21 Q790.00,368.00 790.00,368.79 V383.21 Q790.00,384.00 789.21,384.00 H788.42 Q788.42,384.00 788.42,384.00 V368.00 Q788.42,368.00 788.42,368.00 Z" fill="#c8c8c8"/>
+<text x="796.0" y="381.0" font-size="11" fill="#666666" text-anchor="start" font-weight="normal" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">requant 1.9%</text>
+<text x="288.0" y="415.0" font-size="13" fill="#191919" text-anchor="end" font-weight="600" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">block_dot4</text>
+<path d="M304.00,402.00 H608.52 Q608.52,402.00 608.52,402.00 V418.00 Q608.52,418.00 608.52,418.00 H304.00 Q300.00,418.00 300.00,414.00 V406.00 Q300.00,402.00 304.00,402.00 Z" fill="#257de0"/>
+<text x="454.3" y="414.5" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="600" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">63%</text>
+<path d="M610.52,402.00 H782.29 Q782.29,402.00 782.29,402.00 V418.00 Q782.29,418.00 782.29,418.00 H610.52 Q610.52,418.00 610.52,418.00 V402.00 Q610.52,402.00 610.52,402.00 Z" fill="#f47230"/>
+<text x="696.4" y="414.5" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="600" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">35%</text>
+<path d="M784.29,402.00 H785.09 Q785.09,402.00 785.09,402.00 V418.00 Q785.09,418.00 785.09,418.00 H784.29 Q784.29,418.00 784.29,418.00 V402.00 Q784.29,402.00 784.29,402.00 Z" fill="#00b894"/>
+<path d="M786.37,402.00 H788.18 Q790.00,402.00 790.00,403.82 V416.18 Q790.00,418.00 788.18,418.00 H786.37 Q786.37,418.00 786.37,418.00 V402.00 Q786.37,402.00 786.37,402.00 Z" fill="#c8c8c8"/>
+<text x="288.0" y="449.0" font-size="13" fill="#191919" text-anchor="end" font-weight="600" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">block_nn</text>
+<path d="M304.00,436.00 H774.01 Q774.01,436.00 774.01,436.00 V452.00 Q774.01,452.00 774.01,452.00 H304.00 Q300.00,452.00 300.00,448.00 V440.00 Q300.00,436.00 304.00,436.00 Z" fill="#257de0"/>
+<text x="537.0" y="448.5" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="600" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">97%</text>
+<path d="M776.01,436.00 H781.15 Q781.15,436.00 781.15,436.00 V452.00 Q781.15,452.00 781.15,452.00 H776.01 Q776.01,452.00 776.01,452.00 V436.00 Q776.01,436.00 776.01,436.00 Z" fill="#f47230"/>
+<path d="M783.15,436.00 H783.95 Q783.95,436.00 783.95,436.00 V452.00 Q783.95,452.00 783.95,452.00 H783.15 Q783.15,452.00 783.15,452.00 V436.00 Q783.15,436.00 783.15,436.00 Z" fill="#00b894"/>
+<path d="M784.43,436.00 H787.22 Q790.00,436.00 790.00,438.78 V449.22 Q790.00,452.00 787.22,452.00 H784.43 Q784.43,452.00 784.43,452.00 V436.00 Q784.43,436.00 784.43,436.00 Z" fill="#c8c8c8"/>
+<text x="796.0" y="449.0" font-size="11" fill="#666666" text-anchor="start" font-weight="normal" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">requant 1.5%</text>
+<text x="288.0" y="483.0" font-size="13" fill="#191919" text-anchor="end" font-weight="600" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">block_rb</text>
+<path d="M304.00,470.00 H755.00 Q755.00,470.00 755.00,470.00 V486.00 Q755.00,486.00 755.00,486.00 H304.00 Q300.00,486.00 300.00,482.00 V474.00 Q300.00,470.00 304.00,470.00 Z" fill="#257de0"/>
+<text x="527.5" y="482.5" font-size="11" fill="#ffffff" text-anchor="middle" font-weight="600" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">93%</text>
+<path d="M757.00,470.00 H771.85 Q771.85,470.00 771.85,470.00 V486.00 Q771.85,486.00 771.85,486.00 H757.00 Q757.00,486.00 757.00,486.00 V470.00 Q757.00,470.00 757.00,470.00 Z" fill="#f47230"/>
+<path d="M773.85,470.00 H774.88 Q774.88,470.00 774.88,470.00 V486.00 Q774.88,486.00 774.88,486.00 H773.85 Q773.85,486.00 773.85,486.00 V470.00 Q773.85,470.00 773.85,470.00 Z" fill="#00b894"/>
+<path d="M776.88,470.00 H786.00 Q790.00,470.00 790.00,474.00 V482.00 Q790.00,486.00 786.00,486.00 H776.88 Q776.88,486.00 776.88,486.00 V470.00 Q776.88,470.00 776.88,470.00 Z" fill="#c8c8c8"/>
+<text x="796.0" y="483.0" font-size="11" fill="#666666" text-anchor="start" font-weight="normal" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">requant 3.4%</text>
+<text x="24.0" y="546.0" font-size="11" fill="#666666" text-anchor="start" font-weight="normal" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Source: README, U-Net block benchmark (make block-iss, 2026-11-06). docs/make_figures.py</text>
+</svg>
