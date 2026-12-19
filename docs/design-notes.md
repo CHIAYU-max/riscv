@@ -1625,37 +1625,41 @@ Details stay in the "Ideas taken from" sections named below.
 Moved again on 2026-12-10: no core work had started by then, and school deadlines and midterms fill 12/10 to
 12/16, so every step below starts after that. The pause from 12/28 to 2/19 is unchanged.
 
-**Main line, until 12/27**
+Moved again on 2026-12-19: the core sessions of 12/15 to 12/18 did not happen (rv32ui 0 / 40), and the priority
+order is now school, then dental labeling, then applications, then this project. One core session stays on 12/24;
+the pause runs from 12/25 to 2/19, the main line moves to the Saturdays from 2/20, and everything after it moves 7
+weeks later.
 
-1. The RV32I core: rv32ui 40 / 40, the C programs and `make random-test RETIRE=1` (12/15 to 12/21).
+**Main line, 12/24 and Saturdays 2/20 to 4/3**
+
+1. The RV32I core: rv32ui 40 / 40, the C programs and `make random-test RETIRE=1` (12/24, then 2/20 to 3/13).
 2. `dot4`, `requant` and `max4` in RTL: measured cycles of the U-Net block benchmark and a LUT / FF / DSP / Fmax
-   table with and without each instruction (Nexys A7; Basys3 and ZedBoard as build-only columns) (12/22 to 12/24).
-3. Nexys A7 demo, README results table (as in item 9 of the NC State section), repo made public once rv32ui passes
-   (12/26 to 12/27).
+   table with and without each instruction (Nexys A7; Basys3 and ZedBoard as build-only columns) (3/20 to 3/27).
+3. Nexys A7 demo, README results table (as in item 9 of the NC State section); the repo is already public (4/3).
 4. If time is left: one layer with real weights on the board (`decoders.3.block.3`,
    then the held-out `decoders.3.block.0` to report the cost model's error; item 4 of the ASU section), with the
    tile sizes picked by MAFAT's predictor (item 4 of the UT Austin section).
 
 Done ahead of the core (2026-12-10): the Verilator simulation, `make ... SIM=verilator` (README, after `make lint`).
 
-**After 2/20 (Saturdays)**
+**After the main line (Saturdays, from 4/10)**
 
 1. ZedBoard bring-up (PS + PL, the ARM reads and writes one register of `soc.v`), then the host interface on the
    board: register table, gated cycle counter, one host program for simulation and board, retire signature and
-   event counters (2/20 to 3/6).
+   event counters (4/10 to 4/24).
 2. With and without `dot4` through the ASIC flow, with the first PrimePower runs on real block activity and a
    breakdown by unit (dot unit / mux / control; NC State items 4, 8, 10 and 13, T-SAR in the UC Irvine section)
-   (3/13 to 3/20).
-3. Milestone: real weights and a real input tile bit-exact on the board (3/21); stretch: a whole layer at full
+   (5/1 to 5/8).
+3. Milestone: real weights and a real input tile bit-exact on the board (5/9); stretch: a whole layer at full
    resolution on the ZedBoard.
-4. hls4ml comparison (3/27 to 4/17), after shrinking the Vitis HLS 2025.2.1 `io_stream` fault to a minimal case and
+4. hls4ml comparison (5/15 to 6/5), after shrinking the Vitis HLS 2025.2.1 `io_stream` fault to a minimal case and
    choosing reuse factors from synthesis only (UT Dallas items 2 and 3).
-5. One extension comparison (4/24 to 5/15, chosen on 4/24): either a 5-stage core with `dot4` (single-cycle, behind valid / ready,
+5. One extension comparison (6/12 to 7/3, chosen on 6/12): either a 5-stage core with `dot4` (single-cycle, behind valid / ready,
    or split across EX and MEM; Ibex section items 10 to 14) or Ibex / VexRiscv as measured baselines on the same
    block. Not both before the other is done.
-6. RVFI wrapper and riscv-formal (5/22 to 5/29).
+6. RVFI wrapper and riscv-formal (7/10 to 7/17).
 
-**Research direction (after June 2027)**
+**Research direction (after July 2027)**
 
 - The coupling comparison on one U-Net block: custom instructions in the core; the hls4ml `io_stream` design
   attached to a core (a memory-mapped wrapper, or MicroBlaze V's AXI4-Stream links; NaxRiscv / MicroBlaze V
