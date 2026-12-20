@@ -1,5 +1,5 @@
 {
-  "_comment": "Register table (DRAFT, 2026-11-22; contents and addresses are decided in the 2/20 board-interface session). One source for the SystemVerilog register block, the C header and the markdown map (sw/regs/regtool.py; after Chipyard's register maps and OpenTitan's reggen, docs/design-notes.md). JSON is a subset of hjson, the format reggen uses.",
+  "_comment": "Register table (DRAFT, 2026-11-22; contents and addresses are decided in the 2/20 board-interface session). One source for the SystemVerilog register block, the C header and the markdown map (sw/regs/regtool.py; after Chipyard's register maps and OpenTitan's reggen, docs/ideas/socs-and-accelerators.md). JSON is a subset of hjson, the format reggen uses.",
   "name": "soc_regs",
   "base": "0x80000000",
   "width": 32,

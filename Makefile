@@ -14,7 +14,7 @@
 #                and store: rv32ui, the C programs and random programs (base RV32I only; docs/spike.md)
 # make fuzz [FUZZ_POLICY=random] [FUZZ_TESTS=1600] [RAND_SEED=1]   coverage-guided differential fuzzing (sw/fuzz.py):
 #                golden model vs Spike, ISA-level functional coverage in build/fuzz/; policies random, rr, ucb,
-#                exp3, ucb-dep (docs/design-notes.md, "Ideas taken from TheHuzz, HyPFuzz and MABFuzz")
+#                exp3, ucb-dep (docs/ideas/verification.md, "Ideas taken from TheHuzz, HyPFuzz and MABFuzz")
 # make fuzz-eval  compare the policies: coverage and tests-to-detection of ten injected golden-model bugs
 # make dot4-iss  run the dot4 and max4 / requant tests and both convolution benchmarks on the golden model (--dot4)
 # make dot4-test run the dot4 test and conv_dot4 on rv32i_core (needs dot4 in the RTL)
@@ -271,7 +271,7 @@ block-iss: $(BLOCK_HEX)
 	done; exit $$fail
 
 # Register-file and data-memory references per build on the golden model (sw/iss.py --refs; Merrimac-style
-# references per level, docs/design-notes.md "Ideas taken from Merrimac and Imagine", item 1)
+# references per level, docs/ideas/cost-models-and-memory.md "Ideas taken from Merrimac and Imagine", item 1)
 block-refs: $(BLOCK_HEX)
 	@fail=0; for hex in $^; do \
 	    out=$$(python3 sw/iss.py --dot4 --mul --refs --profile $${hex%.hex}.dump --max-steps $(BLOCK_STEPS) $$hex) || fail=1; \
@@ -279,7 +279,7 @@ block-refs: $(BLOCK_HEX)
 	done; exit $$fail
 
 # Executed instructions per class (sw/iss.py --mix: mac, alu, load, store, control, nnop) per build and phase
-# (docs/design-notes.md, "Ideas taken from NC State work", item 9: one row per acceleration step)
+# (docs/ideas/research-groups.md, "Ideas taken from NC State work", item 9: one row per acceleration step)
 block-mix: $(BLOCK_HEX)
 	@fail=0; for hex in $^; do \
 	    out=$$(python3 sw/iss.py --dot4 --mul --mix --profile $${hex%.hex}.dump --max-steps $(BLOCK_STEPS) $$hex) || fail=1; \
