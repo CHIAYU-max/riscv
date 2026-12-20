@@ -16,14 +16,14 @@ program's objdump file; libgcc helpers (names starting with "__", e.g. __mulsi3)
 function that called them, so each function's count includes the work it delegates.
 
 With --refs it counts references per level of the storage hierarchy, as in Table 2 of the Merrimac
-paper (docs/design-notes.md, "Ideas taken from Merrimac and Imagine", item 1): register-file reads
+paper (docs/ideas/cost-models-and-memory.md, "Ideas taken from Merrimac and Imagine", item 1): register-file reads
 and writes, data-memory loads and stores (with bytes) and instruction fetches. A register read is a
 source operand the instruction's format uses, other than x0; a write is a result written to rd != x0.
 Stores to TOHOST and I/O are not counted. The sidx index register is internal and not counted.
 With --profile as well, the references are also split per function (libgcc helpers count toward their
 caller, as for the instruction counts), so the phases of the block benchmark get their own rows.
 
-With --mix it counts the executed instructions per class (docs/design-notes.md, "Ideas taken from NC State
+With --mix it counts the executed instructions per class (docs/ideas/research-groups.md, "Ideas taken from NC State
 work", item 9): mac (dot4, sdot4, sdot8 and MUL / MULH*: the instructions that multiply), nnop (max4,
 requant, sidx), load, store, control (branches, JAL, JALR) and alu (all other integer instructions: OP,
 OP-IMM, LUI, AUIPC; in these kernels mostly address and loop-counter arithmetic, plus the scalar

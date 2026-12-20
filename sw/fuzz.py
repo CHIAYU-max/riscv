@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Coverage-guided differential instruction fuzzer for the RV32I golden model and, later, the core.
 
-Borrowed from Texas A&M's SETH lab (docs/design-notes.md, "Ideas taken from TheHuzz and MABFuzz"):
+Borrowed from Texas A&M's SETH lab (docs/ideas/verification.md, "Ideas taken from TheHuzz and MABFuzz"):
   - TheHuzz (USENIX Security 2022): a test = configuration instructions (CIs, never mutated) + 20 test
     instructions (TIs) mutated as binary words with the twelve AFL-style operators of its Table 4
     (M0-M7 data bits only; M8 random byte, M9 delete, M10 clone, M11 opcode); a mutant is kept only if it
