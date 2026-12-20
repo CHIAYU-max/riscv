@@ -206,7 +206,6 @@ Done ahead of the core (2026-12-10): the Verilator simulation, `make ... SIM=ver
 
 **If time allows (no date)**
 
-- Golden model of the sparse dot-product instruction in both forms (UT Austin item 2; no RTL needed).
 - An accumulating `dot4` and post-increment loads, with LLVM assembler support and intrinsics (steps 1 and 2 only;
   pattern recognition of plain C loops is dropped).
 - A handshake bus outside the core, named ASIC configuration files, a testplan with coverage, and an INT8 / INT4
