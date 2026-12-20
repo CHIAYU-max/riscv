@@ -24,7 +24,7 @@ action), **not taken**.
 | HPS | 1 | Three tiers as the coupling frame | note |
 | HPS | 2 | Non-blocking long-latency instructions | backlog |
 | HPS | 3 | Check at the retire point | note |
-| Sequoia | 1 | Memory tree and mapping file per board | done |
+| Sequoia | 1 | Memory tree and mapping file per board | done (Nexys A7, Basys3; ZedBoard after its bring-up) |
 | Sequoia | 2 | Coupling points as leaf variants | backlog |
 | Sequoia | 3 | Call-by-value-result command semantics | backlog |
 | Sequoia | 4 | Halo tiles as blocks | backlog |

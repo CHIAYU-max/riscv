@@ -22,7 +22,7 @@ action), **not taken**.
 | OpenPiton | 1 | Energy per instruction with PrimePower | scheduled |
 | OpenPiton | 2 | One handshake bus plus transducers | backlog |
 | OpenPiton | 3 | Decoupled data-supply unit | backlog |
-| Chipyard | 1 | One register table for RTL and C header | done |
+| Chipyard | 1 | One register table for RTL and C header | done (draft skeleton; contents scheduled with the host interface) |
 | Chipyard | 2 | RoCC-style coprocessor variant | backlog |
 | Chipyard | 3 | Design and tool settings kept apart | backlog |
 | Gemmini | 1 | Post-processing at accumulator read-out | backlog |
@@ -40,7 +40,7 @@ action), **not taken**.
 | OpenTitan | 1 | Testplan and coverage | backlog |
 | OpenTitan | 2 | Formal checks through RVFI | scheduled |
 | OpenTitan | 3 | lowRISC style guide and Verible | backlog |
-| OpenTitan | 4 | reggen-style register description | done |
+| OpenTitan | 4 | reggen-style register description | done (draft skeleton, as Chipyard item 1) |
 
 ## Ideas taken from BlackParrot and ZynqParrot
 

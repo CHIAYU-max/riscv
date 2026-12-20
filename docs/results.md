@@ -23,7 +23,7 @@ model, not a board. Add a row here whenever a result is written into one of the 
 | 2026-11-21 | Sparse dot-product instruction (golden model) | convolution 76,261 (`dot4`), 76,261 (`sdot4`), 55,426 (`sdot8`, 1.38x), 31,080 (`block_rb`, no new hardware) | `make sparse-iss`, branch `sparse-dot` | [research-groups](ideas/research-groups.md), UT Austin item 2 |
 | 2026-11-21 | Tile sizes from a memory predictor | predictions within 20 B of the linked programs; 8 x 16 x 16 moves 45 MB for `head.0.block.3` | `sw/tile_plan.py`, branch `tile-plan` | [research-groups](ideas/research-groups.md), UT Austin item 4 |
 | 2026-11-21 | One N:M level per layer (dental model) | 1:4 with fine-tuning: -0.18 points of hit rate for 48.5% fewer effective MACs; 2:4 stays the main candidate | dental `nm_sensitivity.py`, `nm_followup.py` | [research-groups](ideas/research-groups.md), UT Austin item 3 |
-| 2026-11-10 | INT4 `dot8` (golden model) | 1.71x to 1.76x fewer instructions than the INT8 block | branch `int4` (not merged; its `docs/design-notes.md`, "INT4 experiment") | [research-groups](ideas/research-groups.md), Duet / MFSA item 1 |
+| 2026-11-10 | INT4 `dot8` (golden model) | 1.71x to 1.76x fewer instructions than the INT8 block | branch `int4` (not merged) | branch `int4`, `docs/design-notes.md`, "INT4 experiment"; quoted in [research-groups](ideas/research-groups.md), Duet / MFSA item 1 |
 
 Results before the reviews of other work (the U-Net block benchmark, Fmax of the memory) are in the README and
 `docs/nexys-a7.md`.
