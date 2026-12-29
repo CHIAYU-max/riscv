@@ -1,4 +1,4 @@
-// Sparse dot-product instructions for 2:4 weights (golden model only, branch sparse-dot; see docs/design-notes.md,
+// Sparse dot-product instructions for 2:4 weights (golden model only, branch sparse-dot; see docs/ideas/research-groups.md,
 // "Ideas taken from UT Austin work", item 2). Keep in sync with sw/iss.py. A 2:4 group is four consecutive input
 // channels of which two weights are non-zero; each non-zero carries a 2-bit index (0..3) of its channel.
 //   sdot4  custom-0, R-type, funct3 = 3, funct7 = 0. One group per instruction:

@@ -311,7 +311,7 @@ installation and limits in [docs/spike.md](docs/spike.md)).
 
 `make fuzz` runs the same check as a coverage-guided fuzzer (`sw/fuzz.py`, after TheHuzz and MABFuzz) and
 reports ISA-level functional coverage; on this core plain random tests reached more coverage and found
-injected golden-model bugs sooner than mutation (results in [docs/design-notes.md](docs/design-notes.md)).
+injected golden-model bugs sooner than mutation (results in [docs/ideas/verification.md](docs/ideas/verification.md)).
 
 The top_processor demo:
 

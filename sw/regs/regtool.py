@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate the register block, C header and markdown map from one register table (sw/regs/regs.json).
 
-After Chipyard's declarative register maps and OpenTitan's reggen (docs/design-notes.md, "Ideas taken from
+After Chipyard's declarative register maps and OpenTitan's reggen (docs/ideas/socs-and-accelerators.md, "Ideas taken from
 Chipyard" item 1 and "Ideas taken from OpenTitan" item 4): the table is the single source, so the RTL decoder, the
 host program's addresses and the README table cannot drift apart. The table format is JSON, a subset of the hjson
 reggen uses. DRAFT (2026-11-22): the registers and addresses are placeholders until the 2/20 session.

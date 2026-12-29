@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pick tile sizes for running one whole U-Net layer as block-benchmark tiles in the core's data memory.
 
-After MAFAT (Farley and Gerstlauer, IESS 2022; docs/design-notes.md, "Ideas taken from UT Austin work", item 4):
+After MAFAT (Farley and Gerstlauer, IESS 2022; docs/ideas/research-groups.md, "Ideas taken from UT Austin work", item 4):
 predict each tile's memory from its shape, keep the tiles that fit, and only then build and run. The predictor is
 the memory sw/c/bench/block.c allocates for one tile (input tile with its 1-pixel halo, weights, bias, requant
 parameters, the INT32 accumulators, the requantized map, the pooled map and the expected output), plus a fixed part
@@ -16,7 +16,7 @@ golden-model runs of block_rb (sw/iss.py). On block_rb they depend almost only o
 shape changes the data moved, not the compute.
 
 With --mapping FILE it also writes a mapping file for the board, after Sequoia's per-machine mapping
-specification (docs/design-notes.md, "Ideas taken from Sequoia", item 1): the board's memory tree, the layer, the
+specification (docs/ideas/cost-models-and-memory.md, "Ideas taken from Sequoia", item 1): the board's memory tree, the layer, the
 leaf variant, the chosen tile (the first row of the table, i.e. the least data moved) and the options, so the code
 stays the same across boards and `make block-iss MAPPING=FILE` builds that tile. --board picks the memory size
 (nexys_a7 32 KiB, basys3 8 KiB); --mem-kib overrides it.
