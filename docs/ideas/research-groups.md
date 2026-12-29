@@ -153,7 +153,8 @@ paper's later sections and are not checked word for word.
    points of hit rate (CI -11.1 to -5.9) for 9.2% fewer effective MACs. Per-layer sensitivities do not add up.
    With fine-tuning the picture changes (`nm_followup.py`, same budget as the 2:4 model: 15 epochs, lr 3e-5,
    criteria set before the run): all 45 layers at 1:4 recover to -0.18 points of hit rate (CI -1.61 to +1.43) and
-   -0.010 mf Dice for 48.5% fewer effective MACs, passing; the 15 tolerant layers alone end at -1.07 points (CI
+   -0.010 mf Dice for 48.5% fewer effective MACs, passing (these changes are against the 2:4 model, 20.77 to 10.7 G;
+   against the dense model's 40.91 G the cut is about 74%); the 15 tolerant layers alone end at -1.07 points (CI
    -2.33 to +0.18), just failing, which looks like single-seed noise. So a no-fine-tuning scan does not predict the
    fine-tuned result, and 1:4 has seed-0 FP32 support: the coprocessor keeps the dense, 2:4 and 1:4 modes of item 1
    (1:4 halves the effective MACs again on the same processing elements). 1:4 with INT8 QAT, over five seeds
